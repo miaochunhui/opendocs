@@ -19,7 +19,8 @@ ExecStart=/usr/bin/python3 -m opendocs.app \
   --port 18110 \
   --require-mount \
   --expect-fstype fuse.hf3fs \
-  --expect-source hf3fs.research3fs
+  --expect-source hf3fs.research3fs \
+  --trust-forwarded-proto
 Restart=on-failure
 RestartSec=2
 

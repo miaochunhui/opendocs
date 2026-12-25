@@ -57,6 +57,7 @@ class AppConfig:
     expect_fstype: str | None = None
     expect_source: str | None = None
     secure_cookie: bool = False
+    trust_forwarded_proto: bool = False
     max_upload_bytes: int = 64 * 1024 * 1024
     max_block_bytes: int = 8 * 1024 * 1024
     max_json_bytes: int = 8 * 1024 * 1024
@@ -198,11 +199,14 @@ def _clear_cookie_header(secure: bool, name: str = "opendocs_session") -> str:
     return "; ".join(parts)
 
 
-def _auth_cookies(cfg: AppConfig, *, access_token: str, refresh_token: str, csrf_token: str) -> list[str]:
+def _auth_cookies(cfg: AppConfig, *, access_token: str, refresh_token: str, csrf_token: str,
+                  secure: bool | None = None) -> list[str]:
+    if secure is None:
+        secure = cfg.secure_cookie
     return [
-        _cookie_header(access_token, secure=cfg.secure_cookie, max_age=cfg.access_ttl),
-        _refresh_cookie_header(refresh_token, secure=cfg.secure_cookie, max_age=cfg.session_ttl),
-        _csrf_cookie_header(csrf_token, secure=cfg.secure_cookie, max_age=cfg.session_ttl),
+        _cookie_header(access_token, secure=secure, max_age=cfg.access_ttl),
+        _refresh_cookie_header(refresh_token, secure=secure, max_age=cfg.session_ttl),
+        _csrf_cookie_header(csrf_token, secure=secure, max_age=cfg.session_ttl),
     ]
 
 
@@ -289,6 +293,20 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
         if not isinstance(data, dict):
             raise AppError(400, "bad_json", "JSON body must be an object")
         return data
+
+    def _cookie_secure(self) -> bool:
+        """Secure cookies on HTTPS either directly or via a trusted reverse proxy.
+
+        LAN HTTP access (<server-host>:18110) keeps working (no Secure flag), while
+        requests through Caddy/HTTPS (X-Forwarded-Proto: https) get Secure cookies.
+        """
+        cfg = self.ctx.cfg
+        if cfg.secure_cookie:
+            return True
+        if cfg.trust_forwarded_proto:
+            proto = (self.headers.get("X-Forwarded-Proto") or "").split(",", 1)[0].strip().lower()
+            return proto == "https"
+        return False
 
     def _cookies(self) -> dict[str, str]:
         out: dict[str, str] = {}
@@ -408,7 +426,8 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
             headers = self._json_headers({
                 "Set-Cookie": _auth_cookies(cfg, access_token=res["access_token"],
                                             refresh_token=res["refresh_token"],
-                                            csrf_token=res["csrf_token"])
+                                            csrf_token=res["csrf_token"],
+                                            secure=self._cookie_secure())
             })
             return 200, headers, _json_bytes(res)
 
@@ -506,7 +525,8 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
         headers = self._json_headers({
             "Set-Cookie": _auth_cookies(self.ctx.cfg, access_token=res["access_token"],
                                         refresh_token=res["refresh_token"],
-                                        csrf_token=res["csrf_token"])
+                                        csrf_token=res["csrf_token"],
+                                        secure=self._cookie_secure())
         })
         return 200, headers, _json_bytes(res)
 
@@ -521,7 +541,7 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
             headers = self._json_headers()
             if p.get("_via") == "cookie" and csrf:
                 # Refresh the readable CSRF cookie for pre-upgrade sessions.
-                headers["Set-Cookie"] = _csrf_cookie_header(csrf, secure=cfg.secure_cookie,
+                headers["Set-Cookie"] = _csrf_cookie_header(csrf, secure=self._cookie_secure(),
                                                             max_age=cfg.session_ttl)
             return 200, headers, _json_bytes({
                 "user": p["user"], "device": p.get("device"),
@@ -531,7 +551,7 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
             p = self._authenticate()
             ctx.auth.logout(p["_token"])
             return 200, self._json_headers({
-                "Set-Cookie": _clear_auth_cookies(cfg.secure_cookie)
+                "Set-Cookie": _clear_auth_cookies(self._cookie_secure())
             }), _json_bytes({"ok": True})
         if path == "/api/v1/auth/totp/setup" and method == "POST":
             p = self._authenticate()
@@ -891,6 +911,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--expect-fstype", default=os.environ.get("OPENDOCS_EXPECT_FSTYPE"))
     p.add_argument("--expect-source", default=os.environ.get("OPENDOCS_EXPECT_SOURCE"))
     p.add_argument("--secure-cookie", action="store_true", default=os.environ.get("OPENDOCS_SECURE_COOKIE") == "1")
+    p.add_argument("--trust-forwarded-proto", action="store_true",
+                   default=os.environ.get("OPENDOCS_TRUST_FORWARDED_PROTO") == "1")
     p.add_argument("--web-dir", default=str(DEFAULT_WEB_DIR))
     p.add_argument("--vendor-dir", default=str(DEFAULT_VENDOR_DIR))
     p.add_argument("--soffice", default=DEFAULT_SOFFICE)
@@ -912,6 +934,7 @@ def main(argv: list[str] | None = None) -> int:
         expect_fstype=args.expect_fstype,
         expect_source=args.expect_source,
         secure_cookie=args.secure_cookie,
+        trust_forwarded_proto=args.trust_forwarded_proto,
         web_dir=args.web_dir,
         vendor_dir=args.vendor_dir,
         office_enabled=not args.no_office,

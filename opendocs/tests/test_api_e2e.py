@@ -756,6 +756,35 @@ Back to [[Alpha#Intro]] and [[A]] and [ref](../kb/Alpha.md).
         self.assertEqual(status, 200, bidx)
         self.assertNotIn("kb/Alpha.md", {n["path"] for n in bidx["notes"]})
 
+    def test_16_secure_cookie_follows_forwarded_proto(self):
+        self.ctx.cfg.trust_forwarded_proto = True
+        try:
+            body = {"username": "cxuser", "password": "password-cxuser-1",
+                    "device_name": "proto-https", "client": "web"}
+            status, headers, data = self.http.request("POST", "/api/v1/auth/login", json_body=body,
+                                                       headers={"X-Forwarded-Proto": "https"})
+            self.assertEqual(status, 200, data)
+            https_cookie = _cookie_from_headers(headers)
+            scs = headers.get("set-cookies") or []
+            self.assertTrue(any(sc.startswith("opendocs_session=") and "Secure" in sc for sc in scs), scs)
+            self.assertTrue(any(sc.startswith("opendocs_refresh=") and "Secure" in sc for sc in scs), scs)
+            status, headers2, data2 = self.http.request("POST", "/api/v1/auth/login", json_body=body)
+            self.assertEqual(status, 200, data2)
+            scs2 = headers2.get("set-cookies") or []
+            self.assertTrue(any(sc.startswith("opendocs_session=") and "Secure" not in sc for sc in scs2), scs2)
+            self.assertTrue(any(sc.startswith("opendocs_refresh=") and "Secure" not in sc for sc in scs2), scs2)
+            # refresh through proxy also rotates Secure cookies
+            refresh_cookie = _cookie_from_headers(headers, "opendocs_refresh")
+            status, rheaders, refreshed = self.http.request(
+                "POST", "/api/v1/auth/refresh", json_body={},
+                cookie=f"opendocs_session={https_cookie.split('=', 1)[1]}; {refresh_cookie}",
+                headers={"X-Forwarded-Proto": "https"})
+            self.assertEqual(status, 200, refreshed)
+            rscs = rheaders.get("set-cookies") or []
+            self.assertTrue(any(sc.startswith("opendocs_session=") and "Secure" in sc for sc in rscs), rscs)
+        finally:
+            self.ctx.cfg.trust_forwarded_proto = False
+
 
 if __name__ == "__main__":
     unittest.main()

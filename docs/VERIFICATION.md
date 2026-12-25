@@ -8,7 +8,7 @@
 cd /path/to/opendocs
 python3 -m unittest opendocs.tests.test_auth opendocs.tests.test_storage \
   opendocs.tests.test_store opendocs.tests.test_office opendocs.tests.test_notes opendocs.tests.test_api_e2e
-# Ran 100 tests ... OK (skipped=3，均为需 soffice 的真实转换用例)
+# Ran 101 tests ... OK (skipped=3，均为需 soffice 的真实转换用例；含 test_16 forwarded-proto Secure Cookie)
 
 python3 -m unittest discover -s client/tests
 # Ran 26 tests ... OK
@@ -44,7 +44,7 @@ rsync ... ./ <server-host>:/tmp/opendocs-verify/
 ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest \
   opendocs.tests.test_auth opendocs.tests.test_storage opendocs.tests.test_store \
   opendocs.tests.test_office opendocs.tests.test_notes opendocs.tests.test_api_e2e'
-# Ran 100 tests ... OK   （含真实 soffice 的 DOCX 往返、.doc→.docx、API docx 新建/编辑保存、linked move/trash、notes API e2e）
+# Ran 101 tests ... OK   （含真实 soffice 的 DOCX 往返、.doc→.docx、API docx 新建/编辑保存、linked move/trash、notes API e2e）
 
 ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest discover -s client/tests'
 # Ran 26 tests ... OK
@@ -52,8 +52,8 @@ ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest discover -s cl
 
 ## 3. 生产部署验证（<server-host> + 真实 3FS）
 
-- 服务：`systemd` `opendocs.service` active，监听内网 `<server-host>:18110`，`--require-mount --expect-fstype fuse.hf3fs --expect-source hf3fs.research3fs`，`ProtectSystem=strict` / `ReadWritePaths=/var/lib/opendocs <storage-root>`。
-- 当前内网入口为 HTTP，因此 unit 未启用 `--secure-cookie`（否则浏览器不会在 HTTP 回传 Secure cookie）；接入 HTTPS 反向代理后再启用。
+- 服务：`systemd` `opendocs.service` active，监听内网 `<server-host>:18110`，`--require-mount --expect-fstype fuse.hf3fs --expect-source hf3fs.research3fs --trust-forwarded-proto`，`ProtectSystem=strict` / `ReadWritePaths=/var/lib/opendocs <storage-root>`。
+- Cookie：经 Caddy HTTPS（`X-Forwarded-Proto: https`）下发 Secure Cookie（`opendocs_session/opendocs_refresh/opendocs_csrf`），内网 HTTP 直连不下发 Secure（两处均可登录）。
 - 用户数据根：`<storage-root>`（真实 `fuse.hf3fs` 挂载）。
 - 部署判定：`OPENDOCS_DEPLOY_APPLY verdict=PASS`，`/api/v1/health` 返回 `{"ok":true,"storage":{"ok":true,"mounted":true}}`。
 - 管理员初始化：`BOOTSTRAP_ADMIN verdict=PASS`（口令仅存 root 0600 文件 `<state-dir>/admin-password`，本页与日志不记录值）。
@@ -86,6 +86,23 @@ OPENDOCS_WIN_6005 verdict=PASS user=<windows-user> app=0.1.0 server=http://<serv
 
 - 文档站 remote-login 页同步更新：`v8/remote-login.html` v28→v29（发布后重钉 v8 expect_current；`verify_v8` / `V8_LINKCHECK` PASS）。
 
+## 4A. 公网域名接入（2026-12-25）
+
+- 域名：`https://opendocs.ai4everyone.top/`，DNS A `<public-edge-ip>`（TTL 600，DNSPod）。
+- 证书：Let's Encrypt（acme.sh dns_tencent DNS-01，ec-256），`CN=opendocs.ai4everyone.top`，SAN `DNS:opendocs.ai4everyone.top`，notAfter `Mar 25 07:27:03 2027 GMT`；文件 `<edge-tls-dir>/opendocs.crt|key`（<edge-host>），部署钩子 `<edge-deploy-hook>` 续期后重启 `<edge-service>`。
+- 边缘：现役公网边缘 `<edge-host>`（`<edge-host>`，`<edge-service>`，Caddy `:18445`）；受管块 `# BEGIN opendocs-edge-controller v1`（`tls .../opendocs.crt|key`，`reverse_proxy http://<server-host>:18110`，`header_up X-Forwarded-Proto https`）；写前 validate，备份 `<caddy-backup>`，重启后探测本域 `api/v1/health` 200 且 `file.ai4everyone.top/healthz` canary 200。
+- 判定行：
+
+```
+OPENDOCS_DNS verdict=PASS mode=apply added=1 existing=0 domain=opendocs.ai4everyone.top value=<public-edge-ip>
+OPENDOCS_CERT verdict=PASS host=<edge-host> cert={"<edge-host>": true} detail=DEPLOY_OPENDOCS_CERT_OK | ... | notAfter=Mar 25 07:27:03 2027 GMT
+OPENDOCS_EDGE verdict=PASS hosts=1 updated=1 canary=ok public=200
+OPENDOCS_STATUS verdict=PASS domain=opendocs.ai4everyone.top dns={"ok": true, "ips": ["<public-edge-ip>"]} cert=True edges={"<edge-host>": {"block": "ok", "probe": 200, "canary": 200}} public=200
+```
+
+- 公网实测：`https://opendocs.ai4everyone.top/`、`/notes.js`、`/app.js`、`/api/v1/health` 均 200；经 HTTPS 登录（web client）返回 3 个 Secure Cookie，带 Cookie 访问 `/api/v1/files` 与 `/api/v1/notes/index` 均 200；内网 HTTP `http://<server-host>:18110/` 登录同样成功但 Cookie 不带 Secure（兼容内网直连）。
+- 发布工具：`deploy/publish_domain.py`（`--status` / `--dns` / `--cert` / `--edge` / `--revert --i-approve`）。
+
 ## 5. 笔记 / Wikilink / 关系图谱验证（2026-12-25）
 
 - 服务端 API：`opendocs/tests/test_notes.py` 15 项 + `test_api_e2e.py::test_15` 全过（本机与 <server-host> 均通过）：`/api/v1/notes/index` 鉴权、frontmatter、wikilink 别名/标题/嵌入/附件、普通 Markdown 本地链接、未解析、代码块忽略、backlinks、graph nodes/edges/degree、move 后缓存失效、多用户隔离。
@@ -102,7 +119,7 @@ OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
 
 ## 6. 边界与未完成
 
-- 公开域名/DNS/TLS/边缘 Caddy 路由尚未接入：当前生产服务仅在内网 `<server-host>:18110` 可达（HTTP，LAN）。
+- 公网入口已接入 `https://opendocs.ai4everyone.top/`（DNS → Let's Encrypt → <edge-host> Caddy `:18445` → <server-host> `:18110`）；内网直连 `http://<server-host>:18110` 仅建议内网调试。旧 `.183/.184` 边缘不再承载 Web 入口。
 - Windows：已产出并实测 x64 zip；未构建 NSIS 安装包，未签名；驱动/防火墙未改（仅 RDP 会话内测试）。
 - Android Capacitor 工程已配置并通过静态检查，未产出 APK / 未真机验证。
 - Linux/macOS OpenDocs 品牌包未产出（Electron 源码壳跨平台，Linux 可用开发模式运行）。

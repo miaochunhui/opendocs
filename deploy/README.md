@@ -32,7 +32,10 @@ python3 -m opendocs.admin --db <state-dir>/opendocs.sqlite3 \
   setup-totp --username admin   # 输出 secret + otpauth URI，登录后用 code 启用
 ```
 
-- 反向代理/边缘路由需按现网 `mch/web` 的 Caddy 受管块与 DNS/TLS 发布链接入（本仓不直接改生产配置；上线前需人工窗口与回读验收）。
+- 公网域名：`https://opendocs.ai4everyone.top/` 已接入（DNS A `<public-edge-ip>` → FRP docs443 → <edge-host> Caddy `:18445` → <server-host> `:18110`；现役边缘 `<edge-service>`；证书 `<edge-tls-dir>/opendocs.crt|key`）。
+  - 发布工具：`deploy/publish_domain.py`；顺序固定 `--dns --apply` → `--cert --apply` → `--edge --apply`；只读状态 `--status`；移除边缘受管块 `--revert --i-approve`（DNS/证书保留）。
+  - 受管 Caddy 块 marker `# BEGIN opendocs-edge-controller v1`，写前 validate、备份 `<caddy-config>.bak-opendocs-*`、重启后探测本域与 `file.ai4everyone.top` canary，失败自动回滚。
+  - unit 的 `--trust-forwarded-proto` 让经 Caddy 的 HTTPS 请求（`X-Forwarded-Proto: https`）下发 Secure Cookie；内网 HTTP 直连不下发 Secure。
 - 备份：`<state-dir>/opendocs.sqlite3` 可备份；用户数据块在 3FS，导出用 `/api/v1/export` 可完整打包。
 
 ## 多端同步客户端

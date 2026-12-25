@@ -4,6 +4,7 @@
 
 对标 **Obsidian** 的本地优先与数据自由、**飞书 / 钉钉** 的多端同步与账号体系、**WPS / Office** 的 doc/docx 文档能力。核心承诺是**数据属于用户**：本地保留完整副本，云端只是同步、备份与中转层，格式开放，导出无损，存储可替换。
 
+- **在线入口：<https://opendocs.ai4everyone.top/>**
 - 文档站：<https://docs.ai4everyone.top/projects/opensource/software/open-docs.html>
 - GitLab：<https://gitlab.miaochunhui.cn/mch/opendocs>
 - GitHub：<https://github.com/miaochunhui/opendocs>
@@ -18,7 +19,8 @@
 - 笔记索引：`opendocs/notes.py` + `GET /api/v1/notes/index`（`.md/.markdown` 解析：wikilink、别名、标题/块锚点、嵌入/附件、普通 Markdown 本地链接、frontmatter aliases/tags、未解析链接、backlinks、graph nodes/edges；按 manifest 指纹缓存失效）。
 - 桌面同步 CLI：`client/opendocs_sync.py`（登录、sync、watch、add、export、冲突副本、离线队列/游标、0600 状态）。
 - 全平台壳：`platforms/desktop/`（Electron，复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 zip 已产出并在 6005 Windows 测试用户实测 PASS（登录、新建/编辑 docx 保存、本地↔云双向同步；内置 CPython 3.12.10 embed 运行时）。
-- 生产部署（<server-host>）：`systemd` `opendocs.service` 监听内网 `<server-host>:18110`；用户数据落 **3FS** `<storage-root>`（`fuse.hf3fs`，挂载异常 fail-closed）。公网域名/DNS/TLS/边缘 Caddy 路由尚未接入。
+- 生产部署（<server-host>）：`systemd` `opendocs.service` 监听内网 `<server-host>:18110`；用户数据落 **3FS** `<storage-root>`（`fuse.hf3fs`，挂载异常 fail-closed）。
+- 公网入口：**<https://opendocs.ai4everyone.top/>**（DNS A `<public-edge-ip>` → FRP docs443 → <edge-host> Caddy `:18445` SNI → <server-host> `:18110`；Let's Encrypt 证书 `opendocs.ai4everyone.top`；`--trust-forwarded-proto` 使 HTTPS 请求下发 Secure Cookie，内网 HTTP 直连仍可登录）。
 - 文档站：OpenDocs 页面 v3；remote-login 页 v29 登记 6005 Windows 测试用户与 Windows 实测（证据 `<evidence-dir>`）。验证证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 
 ## 首批功能
@@ -81,7 +83,8 @@ sudo python3 deploy/smoke_prod.py                # 真实 3FS 落盘 + 上传/�
 - 服务单元：`deploy/opendocs.service`（`ProtectSystem=strict`、`ReadWritePaths=/var/lib/opendocs <storage-root>`，`--require-mount --expect-fstype fuse.hf3fs --expect-source hf3fs.research3fs`）。
 - 数据根：`<storage-root>`；状态库 `<state-dir>/opendocs.sqlite3`。
 - 部署检查：`sudo python3 deploy/install.py --check`。
-- 公网入口（DNS/TLS/Caddy 路由）需按现网发布窗口另行接入；当前仅内网 `http://<server-host>:18110`。当前 HTTP 入口未启用 `--secure-cookie`；接入 HTTPS 边缘后再启用。
+- 公网入口：**<https://opendocs.ai4everyone.top/>**（已上线；证书有效期至 2027-03-25，acme.sh 自动续期 + 部署钩子）。当前现役公网边缘为 `<edge-host>`（`<edge-host>`，`<edge-service>`）；旧 `.183/.184` 边缘已不再承载 Web 入口。
+- 域名发布工具：`python3 deploy/publish_domain.py --status`；分步执行 `--dns --apply` → `--cert --apply` → `--edge --apply`；回滚边缘块 `--revert --i-approve`（保留 DNS/证书）。内网直连 `http://<server-host>:18110` 仍可用（非 Secure Cookie）；HTTPS 经边缘下发 Secure Cookie。
 - Windows 包：`cd platforms/desktop && npm run prepare:win && electron-builder --win zip ...`（构建缓存与 `vendor/python` 不进 Git）；产物已在 6005 测试账号 实测。
 
 ## 复用现有模块
