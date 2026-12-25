@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">OpenDocs</string>
+    <string name="title_activity_main">OpenDocs</string>
+    <string name="package_name">top.ai4everyone.opendocs</string>
+    <string name="custom_url_scheme">top.ai4everyone.opendocs</string>
+</resources>

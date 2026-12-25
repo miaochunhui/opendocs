@@ -1,0 +1,17 @@
+{
+  "name": "opendocs-capacitor-android",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Capacitor Android shell for OpenDocs (derived from Obsidian Web MIT Android shell)",
+  "scripts": {
+    "sync": "node scripts/sync-web.mjs",
+    "check": "node scripts/check-config.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/core": "9.2.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
+  }
+}

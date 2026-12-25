@@ -57,6 +57,16 @@
   - 扩展：多用户账号与个人文件夹 ACL、按用户配额、manifest 同步 API、版本对象/冲突副本、导出包、挂载 fail-closed 保持不变。
   - 用户数据（原文件、版本、回收站）落 3FS，元数据索引可重建。
 
+## 3.5 Obsidian 全平台复刻
+
+- **位置**：`mch/obsidian`（本地 `/path/to/obsidian`）；文档页 <https://docs.ai4everyone.top/projects/opensource/obsidian.html>。
+- **现成能力**：同一份零框架前端 + Electron 桌面壳（`platforms/desktop/`：`main.cjs`、`preload.cjs`、`vault-fs.mjs`，含路径校验/符号链接拒绝/原子写与 node:test）+ Capacitor Android 壳（`platforms/android/`：`sync-web.mjs`、Gradle 工程与构建链）；Linux/Windows/macOS 构建产物与 Android debug APK 已产出；MIT 许可。
+- **复用方式（OpenDocs `platforms/`）**
+  - 桌面壳：复用其 Electron 主进程结构、`contextBridge` 预加载安全边界、`vault-fs` 本地文件安全原语与 node:test；改为加载 OpenDocs 服务（`OPENDOCS_SERVER`，默认 `http://127.0.0.1:18100`），菜单提供同步文件夹选择并通过 `client/opendocs_sync.py` 触发 `sync`/`watch`。
+  - Android 壳：复用其 Capacitor 工程结构、`sync-web.mjs` 与 Gradle 构建链；`appId=top.ai4everyone.opendocs`、`appName=OpenDocs`，从 `opendocs/web` 复制前端并支持 `OPENDOCS_SERVER` 远程入口，增加 `INTERNET` 权限（LAN cleartext 仅开发用）。
+  - 保留 MIT 归属说明；不复用其 Obsidian Markdown 前端与本地 IndexedDB vault（OpenDocs 文档编辑用 Office 2019 Word 模块，笔记/知识库前端作为后续可选模块）。
+- **边界**：Windows/macOS 未签名、Android 未真机运行等边界沿用其验证口径；OpenDocs 侧壳层的实际验证以 `docs/VERIFICATION.md` 为准。
+
 ## 4. feishu-clone / wechat-clone（参考页）
 
 - **位置**：v8 导航页 `v8/feishu-clone.html`、`v8/wechat-clone.html`。

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+*.pyo
+opendocs-data/
+.DS_Store
+platforms/desktop/node_modules
+platforms/desktop/dist/
+platforms/desktop/release/
+platforms/android/node_modules
+platforms/android/www/
+platforms/android/android/.gradle/
+platforms/android/android/build/
+platforms/android/android/app/build/
+platforms/android/android/local.properties

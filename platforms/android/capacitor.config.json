@@ -1,0 +1,8 @@
+{
+  "appId": "top.ai4everyone.opendocs",
+  "appName": "OpenDocs",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}

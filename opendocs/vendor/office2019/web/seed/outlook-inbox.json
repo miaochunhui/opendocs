@@ -1,0 +1,83 @@
+{
+  "kind": "outlook",
+  "name": "欢迎邮件",
+  "payload": {
+    "schema": 1,
+    "folder": "inbox",
+    "active": null,
+    "view": "mail",
+    "template": "inbox",
+    "messages": [
+      {
+        "id": "m-168sdkj7",
+        "folder": "inbox",
+        "from": "Office 团队",
+        "email": "office@example.com",
+        "to": "本地用户 <me@example.com>",
+        "subject": "欢迎使用 Office 2019 网页版",
+        "preview": "Word、Excel、PowerPoint、OneNote 和 Outlook 都在浏览器里。",
+        "body": "<p>你好，</p><p>欢迎使用 Office 2019 网页版。你可以从左侧的文件夹切换邮件，也可以从 Office 中心打开其它应用。</p><p>这个邮箱是本地示例：所有邮件都保存在本机服务端，不会发往 Microsoft 或任何第三方。</p><p>— Office 团队</p>",
+        "date": "2026-10-17T07:47:35.512Z",
+        "read": false,
+        "flagged": false,
+        "hasAttachment": false
+      },
+      {
+        "id": "m-lwevo1ks",
+        "folder": "inbox",
+        "from": "产品更新",
+        "email": "updates@example.com",
+        "to": "本地用户 <me@example.com>",
+        "subject": "本周更新：图表与导入导出",
+        "preview": "Excel 新增柱形图/折线图/饼图，Word 支持 .doc 导出。",
+        "body": "<p>本周更新：</p><ul><li>Excel 新增柱形图、折线图、饼图。</li><li>Word 支持导出 Word 可打开的 .doc（HTML 格式）。</li><li>OneNote 与 Outlook 完成首版。</li></ul><p>欢迎试用并反馈。</p>",
+        "date": "2026-10-17T07:47:35.512Z",
+        "read": false,
+        "flagged": false,
+        "hasAttachment": false
+      },
+      {
+        "id": "m-6v52kw4q",
+        "folder": "inbox",
+        "from": "会议邀请",
+        "email": "calendar@example.com",
+        "to": "本地用户 <me@example.com>",
+        "subject": "邀请：Office 2019 上线评审",
+        "preview": "10 月 17 日 16:00 · 线上会议",
+        "body": "<p>邀请你参加 Office 2019 网页版上线评审。</p><p><b>时间：</b>2026 年 10 月 17 日 16:00<br><b>地点：</b>线上会议<br><b>议程：</b>功能演示、公网验收、文档页。</p>",
+        "date": "2026-10-17T07:47:35.512Z",
+        "read": false,
+        "flagged": true,
+        "hasAttachment": false
+      },
+      {
+        "id": "m-q3sbxep5",
+        "folder": "inbox",
+        "from": "人力资源",
+        "email": "hr@example.com",
+        "to": "本地用户 <me@example.com>",
+        "subject": "十月考勤提醒",
+        "preview": "请在 10 月 25 日前确认本月考勤。",
+        "body": "<p>各位同事：</p><p>请在 10 月 25 日前登录系统确认本月考勤。如有异常，请联系人力资源。</p>",
+        "date": "2026-10-17T07:47:35.512Z",
+        "read": false,
+        "flagged": false,
+        "hasAttachment": false
+      },
+      {
+        "id": "m-0x5xl97h",
+        "folder": "inbox",
+        "from": "安全提示",
+        "email": "security@example.com",
+        "to": "本地用户 <me@example.com>",
+        "subject": "不要在不信任的页面输入密码",
+        "preview": "这是一封安全提醒示例。",
+        "body": "<p>这是一封安全提醒示例：不要在不可信的页面输入账号密码；本应用没有 Microsoft 账户登录。</p>",
+        "date": "2026-10-17T07:47:35.512Z",
+        "read": true,
+        "flagged": false,
+        "hasAttachment": false
+      }
+    ]
+  }
+}

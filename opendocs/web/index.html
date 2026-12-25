@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>OpenDocs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="login-view" class="view login-view">
+    <main class="login-card">
+      <h1 class="login-title">OpenDocs</h1>
+      <p class="muted">开放文档 · 个人文档同步与编辑</p>
+      <form id="login-form" class="form-stack" autocomplete="on">
+        <label class="field">
+          <span>用户名</span>
+          <input id="login-username" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        </label>
+        <label class="field">
+          <span>口令</span>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <label class="field">
+          <span>TOTP（可选）</span>
+          <input id="login-totp" name="totp" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="两步验证码">
+        </label>
+        <label class="field">
+          <span>设备名</span>
+          <input id="login-device" name="device_name" type="text" autocomplete="off" maxlength="80" placeholder="例如：我的浏览器">
+        </label>
+        <button id="login-submit" class="btn primary" type="submit">登录</button>
+        <p id="login-error" class="error" role="alert"></p>
+      </form>
+    </main>
+  </section>
+
+  <div id="app-view" class="view app-view hidden">
+    <header class="topbar">
+      <div class="brand">OpenDocs</div>
+      <div class="top-actions">
+        <button id="btn-new-word" class="btn" type="button">新建 Word</button>
+        <button id="btn-refresh" class="btn" type="button">刷新</button>
+        <button id="btn-trash" class="btn" type="button">回收站</button>
+        <a id="link-export" class="btn" href="api/v1/export" download="opendocs-export.zip">导出 ZIP</a>
+        <button id="btn-devices" class="btn" type="button">设备</button>
+        <button id="btn-theme" class="btn" type="button" title="切换深色/浅色主题">主题</button>
+        <span id="current-user" class="current-user"></span>
+        <button id="btn-logout" class="btn danger" type="button">登出</button>
+      </div>
+    </header>
+
+    <div class="statusbar">
+      <span id="status-health" class="status-pill">检查中…</span>
+      <span id="status-version" class="muted small"></span>
+      <span id="status-message" class="status-message" role="status"></span>
+    </div>
+
+    <main class="layout">
+      <section class="panel files-panel">
+        <div class="panel-head files-head">
+          <nav id="breadcrumb" class="breadcrumb" aria-label="当前路径"></nav>
+          <div class="file-actions">
+            <label class="btn primary upload-label" for="file-upload">上传</label>
+            <input id="file-upload" type="file" multiple hidden>
+            <button id="btn-mkdir" class="btn" type="button">新建文件夹</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="file-table">
+            <thead>
+              <tr>
+                <th scope="col">名称</th>
+                <th scope="col">大小</th>
+                <th scope="col">修改时间</th>
+                <th scope="col">操作</th>
+              </tr>
+            </thead>
+            <tbody id="file-list"></tbody>
+          </table>
+          <p id="file-empty" class="empty hidden">此文件夹为空</p>
+        </div>
+      </section>
+
+      <aside id="side-panel" class="panel side-panel hidden" aria-live="polite">
+        <div class="panel-head">
+          <h2 id="side-title" class="side-title"></h2>
+          <button id="side-close" class="btn btn-small" type="button">关闭</button>
+        </div>
+        <div id="side-content" class="side-content"></div>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="dlg-mkdir" class="dialog">
+    <form id="form-mkdir" class="form-stack">
+      <h2>新建文件夹</h2>
+      <label class="field">
+        <span>文件夹名称</span>
+        <input id="mkdir-name" name="name" type="text" autocomplete="off" maxlength="255" required>
+      </label>
+      <p id="mkdir-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="mkdir-cancel" class="btn" type="button">取消</button>
+        <button id="mkdir-ok" class="btn primary" type="submit">创建</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-new-word" class="dialog">
+    <form id="form-new-word" class="form-stack">
+      <h2>新建 Word 文档</h2>
+      <label class="field">
+        <span>文件名</span>
+        <input id="new-word-name" name="name" type="text" autocomplete="off" maxlength="250" placeholder="文档.docx" required>
+      </label>
+      <p class="muted small">将在当前目录创建 .docx 文件并打开编辑器。</p>
+      <p id="new-word-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="new-word-cancel" class="btn" type="button">取消</button>
+        <button id="new-word-ok" class="btn primary" type="submit">创建并编辑</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="dlg-devices" class="dialog dialog-wide">
+    <div class="form-stack">
+      <div class="dialog-head">
+        <h2>设备</h2>
+        <button id="devices-close" class="btn btn-small" type="button">关闭</button>
+      </div>
+      <p id="devices-current" class="muted small"></p>
+      <div id="devices-list" class="device-list"></div>
+    </div>
+  </dialog>
+
+  <script src="app.js"></script>
+</body>
+</html>

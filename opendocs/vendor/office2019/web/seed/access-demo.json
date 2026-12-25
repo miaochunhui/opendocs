@@ -1,0 +1,53 @@
+{
+  "kind": "access",
+  "name": "联系人（示例）",
+  "payload": {
+    "schema": 1,
+    "tables": [
+      {
+        "id": "t-bpgcttp",
+        "name": "联系人",
+        "fields": [
+          {
+            "name": "姓名",
+            "type": "text"
+          },
+          {
+            "name": "电话",
+            "type": "text"
+          },
+          {
+            "name": "邮箱",
+            "type": "text"
+          },
+          {
+            "name": "公司",
+            "type": "text"
+          }
+        ],
+        "rows": [
+          {
+            "姓名": "张三",
+            "电话": "13800000000",
+            "邮箱": "zhang@example.com",
+            "公司": "示例公司"
+          },
+          {
+            "姓名": "李四",
+            "电话": "13900000000",
+            "邮箱": "li@example.com",
+            "公司": "合作方"
+          },
+          {
+            "姓名": "",
+            "电话": "",
+            "邮箱": "",
+            "公司": ""
+          }
+        ]
+      }
+    ],
+    "active": 0,
+    "template": "contacts"
+  }
+}

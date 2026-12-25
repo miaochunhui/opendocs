@@ -1,0 +1,36 @@
+{
+  "kind": "word",
+  "name": "阶段报告",
+  "payload": {
+    "schema": 1,
+    "pages": [
+      {
+        "body": "<h1>Office 2019 网页版 · 阶段报告</h1>\n<p style=\"color:#595959\">版本 2019.1.0 · 2026 年 10 月</p>\n<h2>一、目标</h2><p>在浏览器里复刻 Office 2019 的界面与核心编辑体验，生产与开发双入口可用，文档保存在本机服务端。</p>\n<h2>二、进展</h2><table><thead><tr><th>模块</th><th>状态</th><th>说明</th></tr></thead><tbody>\n<tr><td>Word</td><td>可用</td><td>富文本、表格、图片、页眉页脚、查找替换</td></tr>\n<tr><td>Excel</td><td>可用</td><td>公式、格式、图表、CSV</td></tr>\n<tr><td>PowerPoint</td><td>可用</td><td>形状、文本、版式、放映</td></tr></tbody></table>\n<h2>三、下一步</h2><ul><li>完善协作与版本历史。</li><li>导入/导出更多 Office 文件格式。</li><li>补充无障碍与键盘导航。</li></ul>",
+        "header": "",
+        "footer": ""
+      }
+    ],
+    "page": {
+      "size": "letter",
+      "orientation": "portrait",
+      "margins": {
+        "top": 1,
+        "bottom": 1,
+        "left": 1,
+        "right": 1
+      },
+      "header": "",
+      "footer": "",
+      "pageNumbers": true
+    },
+    "view": "page",
+    "zoom": 100,
+    "settings": {
+      "ruler": true,
+      "grid": false,
+      "spellcheck": true
+    },
+    "template": "report",
+    "createdName": "阶段报告"
+  }
+}

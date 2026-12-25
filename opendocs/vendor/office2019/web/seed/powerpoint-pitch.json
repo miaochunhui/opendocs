@@ -1,0 +1,391 @@
+{
+  "kind": "powerpoint",
+  "name": "产品介绍",
+  "payload": {
+    "schema": 1,
+    "slides": [
+      {
+        "id": "s-4nng1rf",
+        "layout": "title",
+        "elements": [
+          {
+            "id": "el-na9td0b",
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "w": 16,
+            "h": 540,
+            "text": "",
+            "style": {
+              "fill": "#b7472a",
+              "stroke": "none",
+              "strokeWidth": 0
+            }
+          },
+          {
+            "id": "el-0ivkm4u",
+            "type": "text",
+            "x": 80,
+            "y": 170,
+            "w": 700,
+            "h": 90,
+            "text": "Office 2019",
+            "style": {
+              "font": "Calibri",
+              "size": 64,
+              "color": "#201f1e",
+              "bold": true,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-vd20gu7",
+            "type": "text",
+            "x": 82,
+            "y": 270,
+            "w": 700,
+            "h": 46,
+            "text": "网页版产品介绍",
+            "style": {
+              "font": "Calibri",
+              "size": 26,
+              "color": "#b7472a",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-24c8ycg",
+            "type": "text",
+            "x": 82,
+            "y": 465,
+            "w": 700,
+            "h": 30,
+            "text": "2026 年 10 月 · 本地演示",
+            "style": {
+              "font": "Calibri",
+              "size": 14,
+              "color": "#8a8886",
+              "bold": false,
+              "align": "left"
+            }
+          }
+        ],
+        "notes": "",
+        "transition": "fade",
+        "bg": "#faf9f8"
+      },
+      {
+        "id": "s-zoj5ia2",
+        "layout": "title-content",
+        "elements": [
+          {
+            "id": "el-7nc4hiq",
+            "type": "text",
+            "x": 60,
+            "y": 54,
+            "w": 840,
+            "h": 60,
+            "text": "今天的议程",
+            "style": {
+              "font": "Calibri",
+              "size": 36,
+              "color": "#201f1e",
+              "bold": true,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-ijpx539",
+            "type": "text",
+            "x": 80,
+            "y": 160,
+            "w": 760,
+            "h": 44,
+            "text": "1  我们为什么做网页版",
+            "style": {
+              "font": "Calibri",
+              "size": 22,
+              "color": "#201f1e",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-55k1jou",
+            "type": "text",
+            "x": 80,
+            "y": 220,
+            "w": 760,
+            "h": 44,
+            "text": "2  五个应用与共同外壳",
+            "style": {
+              "font": "Calibri",
+              "size": 22,
+              "color": "#201f1e",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-mupqsgj",
+            "type": "text",
+            "x": 80,
+            "y": 280,
+            "w": 760,
+            "h": 44,
+            "text": "3  文档、数据与部署",
+            "style": {
+              "font": "Calibri",
+              "size": 22,
+              "color": "#201f1e",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-vzvstir",
+            "type": "text",
+            "x": 80,
+            "y": 340,
+            "w": 760,
+            "h": 44,
+            "text": "4  下一步计划",
+            "style": {
+              "font": "Calibri",
+              "size": 22,
+              "color": "#201f1e",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-9ncjbzs",
+            "type": "rect",
+            "x": 740,
+            "y": 140,
+            "w": 120,
+            "h": 8,
+            "text": "",
+            "style": {
+              "fill": "#b7472a",
+              "stroke": "none",
+              "strokeWidth": 0
+            }
+          }
+        ],
+        "notes": "",
+        "transition": "fade",
+        "bg": ""
+      },
+      {
+        "id": "s-wdqp0u5",
+        "layout": "title-content",
+        "elements": [
+          {
+            "id": "el-8a2oen4",
+            "type": "text",
+            "x": 60,
+            "y": 50,
+            "w": 840,
+            "h": 60,
+            "text": "五个应用，一个 Office",
+            "style": {
+              "font": "Calibri",
+              "size": 36,
+              "color": "#201f1e",
+              "bold": true,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-140vnle",
+            "type": "roundRect",
+            "x": 70,
+            "y": 150,
+            "w": 240,
+            "h": 220,
+            "text": "",
+            "style": {
+              "fill": "#2b579a",
+              "stroke": "none",
+              "strokeWidth": 1
+            }
+          },
+          {
+            "id": "el-tzrfp7r",
+            "type": "text",
+            "x": 100,
+            "y": 180,
+            "w": 180,
+            "h": 50,
+            "text": "Word",
+            "style": {
+              "font": "Calibri",
+              "size": 34,
+              "color": "#ffffff",
+              "bold": true,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-t72ae4e",
+            "type": "text",
+            "x": 100,
+            "y": 240,
+            "w": 180,
+            "h": 40,
+            "text": "文档 · 排版 · 打印",
+            "style": {
+              "font": "Calibri",
+              "size": 15,
+              "color": "#dbe7f7",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-7zytk1e",
+            "type": "roundRect",
+            "x": 350,
+            "y": 150,
+            "w": 240,
+            "h": 220,
+            "text": "",
+            "style": {
+              "fill": "#217346",
+              "stroke": "none",
+              "strokeWidth": 1
+            }
+          },
+          {
+            "id": "el-gipjlsn",
+            "type": "text",
+            "x": 380,
+            "y": 180,
+            "w": 180,
+            "h": 50,
+            "text": "Excel",
+            "style": {
+              "font": "Calibri",
+              "size": 34,
+              "color": "#ffffff",
+              "bold": true,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-rgy9ov2",
+            "type": "text",
+            "x": 380,
+            "y": 240,
+            "w": 180,
+            "h": 40,
+            "text": "表格 · 公式 · 图表",
+            "style": {
+              "font": "Calibri",
+              "size": 15,
+              "color": "#dff3e6",
+              "bold": false,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-pofiv8u",
+            "type": "roundRect",
+            "x": 630,
+            "y": 150,
+            "w": 240,
+            "h": 220,
+            "text": "",
+            "style": {
+              "fill": "#b7472a",
+              "stroke": "none",
+              "strokeWidth": 1
+            }
+          },
+          {
+            "id": "el-kyoy4qu",
+            "type": "text",
+            "x": 660,
+            "y": 180,
+            "w": 200,
+            "h": 50,
+            "text": "PowerPoint",
+            "style": {
+              "font": "Calibri",
+              "size": 28,
+              "color": "#ffffff",
+              "bold": true,
+              "align": "left"
+            }
+          },
+          {
+            "id": "el-brk20gx",
+            "type": "text",
+            "x": 660,
+            "y": 240,
+            "w": 180,
+            "h": 40,
+            "text": "幻灯片 · 放映",
+            "style": {
+              "font": "Calibri",
+              "size": 15,
+              "color": "#fbe3dc",
+              "bold": false,
+              "align": "left"
+            }
+          }
+        ],
+        "notes": "",
+        "transition": "fade",
+        "bg": ""
+      },
+      {
+        "id": "s-93ya2io",
+        "layout": "section",
+        "elements": [
+          {
+            "id": "el-n7lq8lb",
+            "type": "text",
+            "x": 60,
+            "y": 210,
+            "w": 840,
+            "h": 100,
+            "text": "谢谢",
+            "style": {
+              "font": "Calibri",
+              "size": 64,
+              "color": "#201f1e",
+              "bold": true,
+              "align": "center"
+            }
+          },
+          {
+            "id": "el-kowm0gq",
+            "type": "text",
+            "x": 60,
+            "y": 330,
+            "w": 840,
+            "h": 40,
+            "text": "Office 2019 网页版 · 浏览器里完成工作",
+            "style": {
+              "font": "Calibri",
+              "size": 18,
+              "color": "#605e5c",
+              "bold": false,
+              "align": "center"
+            }
+          }
+        ],
+        "notes": "",
+        "transition": "fade",
+        "bg": "#faf9f8"
+      }
+    ],
+    "active": 0,
+    "theme": "office",
+    "zoom": 100,
+    "template": "pitch"
+  }
+}

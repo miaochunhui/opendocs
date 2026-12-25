@@ -1,0 +1,37 @@
+[Unit]
+Description=OpenDocs server (local-first document sync, 3FS user data)
+After=network-online.target remote-fs.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=root
+Group=root
+WorkingDirectory=/opt/opendocs/app
+Environment=PYTHONUNBUFFERED=1
+# 生产：用户数据落 3FS，挂载校验失败 fail-closed。
+# 当前内网入口为 HTTP（<server-host>:18110），因此不启用 --secure-cookie；
+# 接入 HTTPS 反向代理（边缘 Caddy 终结 TLS）后再加 --secure-cookie。
+ExecStart=/usr/bin/python3 -m opendocs.app \
+  --data-root /var/lib/opendocs \
+  --storage-root <storage-root> \
+  --host <server-host> \
+  --port 18110 \
+  --require-mount \
+  --expect-fstype fuse.hf3fs \
+  --expect-source hf3fs.research3fs
+Restart=on-failure
+RestartSec=2
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/opendocs <storage-root>
+
+[Install]
+WantedBy=multi-user.target

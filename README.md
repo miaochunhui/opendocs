@@ -1,63 +1,117 @@
 # OpenDocs（开放文档）
 
-> 反锁定、本地优先的文档与同步工具（**规划中**）。
+> 反锁定、本地优先的文档与同步工具。本地打开的文件自动同步到 3FS 上的云端个人文件夹，支持编辑 doc/docx，多客户端登录，开放格式与无损导出。
 
-OpenDocs 对标 **Obsidian** 的本地优先与数据自由、**飞书 / 钉钉** 的多端同步与账号体系、**WPS / Office** 的 doc/docx 文档能力。核心承诺是**数据属于用户**：本地保留完整副本，云端只是同步、备份与中转层，格式开放，导出无损，存储可替换。
-
-**当前状态**：规划 / 设计阶段。本仓目前只有规划文档，尚无产品代码、客户端安装包或线上服务。各项能力实现后以可复现的验证判定行为准，不把“设计完成”当作“已交付”。
+对标 **Obsidian** 的本地优先与数据自由、**飞书 / 钉钉** 的多端同步与账号体系、**WPS / Office** 的 doc/docx 文档能力。核心承诺是**数据属于用户**：本地保留完整副本，云端只是同步、备份与中转层，格式开放，导出无损，存储可替换。
 
 - 文档站：<https://docs.ai4everyone.top/projects/opensource/software/open-docs.html>
 - GitLab：<https://gitlab.miaochunhui.cn/mch/opendocs>
 - GitHub：<https://github.com/miaochunhui/opendocs>
 
-## 目标功能（首批）
+## 当前状态（2026-12-25）
 
-1. **本地打开的文件自动同步到云端个人文件夹**
-   - 监听同步目录；对打开过的文件提供“加入同步”入口（文件关联 / 最近文档 / 右键“同步到云盘”）。
-   - 变更自动增量上传，其他设备自动拉取；忽略 `~$*.docx`、`.tmp`、隐藏文件；适配 Office 临时文件 + 原子重命名保存。
-   - 分块去重、断点续传、重命名/移动不重传；双端离线冲突保留冲突副本与版本历史。
+**MVP 已实现、验证并完成内网部署**；证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+- 服务端（Python 3 stdlib + SQLite）：`opendocs/app.py`，多用户账号/口令+TOTP/设备管理、CSRF/限速/审计、个人文件夹文件与版本/回收站/导出、块级同步、Office 2019 Word 桥接。
+- 存储层：`opendocs/storage.py`（3FS 挂载校验 fail-closed、内容寻址块、原子写、路径隔离）+ `opendocs/store.py`（文件/版本/冲突副本/同步事件）。
+- Web 客户端：`opendocs/web/`（零依赖：登录、文件浏览器、上传/下载/版本/回收站/导出、设备管理、docx 编辑入口）。
+- 桌面同步 CLI：`client/opendocs_sync.py`（登录、sync、watch、add、export、冲突副本、离线队列/游标、0600 状态）。
+- 全平台壳：`platforms/desktop/`（Electron，复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 zip 已产出并在 6005 Windows 测试用户实测 PASS（登录、新建/编辑 docx 保存、本地↔云双向同步；内置 CPython 3.12.10 embed 运行时）。
+- 生产部署（<server-host>）：`systemd` `opendocs.service` 监听内网 `<server-host>:18110`；用户数据落 **3FS** `<storage-root>`（`fuse.hf3fs`，挂载异常 fail-closed）。公网域名/DNS/TLS/边缘 Caddy 路由尚未接入。
+- 文档站：OpenDocs 页面 v3；remote-login 页 v29 登记 6005 Windows 测试用户与 Windows 实测（证据 `<evidence-dir>`）。验证证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+
+## 首批功能
+
+1. **本地打开的文件自动同步到 3FS 云端个人文件夹**
+   - 同步目录监听/轮询；`add` 入口把本地打开或指定的文件纳入同步根并上传。
+   - 忽略 `~$*`、`*.tmp`、`*.swp`、隐藏文件/目录；稳定窗口后再上传；内容分块（gear CDC）+ SHA-256 去重、断点幂等、重命名/移动复用逻辑文件。
+   - 冲突不静默覆盖：服务端生成冲突副本，客户端保留本地修改并拉取远端版本，版本历史可回滚。
 2. **支持编辑 doc、docx**
-   - 优先复用仓内现成的 **Office 2019 网页版** Word 模块，完成 `.docx` 基础导入/导出与编辑保存。
-   - `.doc` 先转换为 `.docx` 再编辑，原文件保留；始终原样保存用户原始 docx 字节与历史版本。
-   - 复杂 Office 对象（宏、修订、域、SmartArt、复杂版式）不承诺逐对象无损往返；高保真场景保留“本地 Word/WPS 编辑 + 同步”回退路径，并按需评估 OnlyOffice / Collabora。
+   - 复用 `mch/web` 的 **Office 2019 网页版 Word 模块**（`opendocs/vendor/office2019/`）：基础 DOCX 导入导出、文档 CRUD、编辑保存生成个人文件夹新版本。
+   - `.doc` 先由 LibreOffice headless 转 `.docx`（原 `.doc` 保留），再进入 Word 模块。
+   - 只读预览/导出 docx；复杂对象不保证无损往返，高保真场景保留“本地 Word/WPS 编辑 + 同步”回退。
 3. **多客户端登录与同步**
-   - 桌面、移动与 Web 同一账号登录，设备列表、远程登出、离线编辑联网合并。
-   - 账号体系参考云盘的口令 + TOTP 加固方式与飞书的本地账号/工作区形态；后续补 passkey / 2FA / 可选端到端加密。
+   - 桌面、移动、Web、CLI 同一账号；设备列表、远程登出；口令 + TOTP（RFC 6238，重放保护）、HMAC/HttpOnly Cookie 或 Bearer token、CSRF、失败限速。
+   - 个人文件夹 ACL 隔离多用户；每设备独立登录会话。
 4. **数据自由与可迁移**
-   - 开放格式（Markdown / JSON / SQLite + 原始附件），一键完整导出与导入，包含目录结构、附件与版本历史。
-   - 云端可替换（托管云 / S3 兼容 / WebDAV / 自托管），账号与存储解耦。
+   - 完整导出 zip：`files/<path>` 当前内容 + `history/<path>/<version_id>` 版本 + `manifest.json`，不依赖 OpenDocs 可读。
+   - 开放格式块存储（内容寻址 SHA-256）；云端存储适配层可替换（首批 3FS）。
+   - 账号与存储解耦，服务端与客户端代码开源，可自托管。
 
-## 用户数据放在 3FS
+## 快速开始（本地开发）
 
-- 云端个人文件夹的用户数据（原文件、附件、版本对象、回收站）落在 **3FS**：`<storage-mount>`（<server-host> 上挂载为 `fuse.hf3fs`，source `hf3fs.research3fs`）。
-- 现有云盘（`mch/web` 的 `ops/file-drive/`）已验证该 3FS 挂载的原子落盘路径（临时文件 + `fsync` + `rename`，1 MiB 随机写/fsync/rename/读回 PASS），OpenDocs 复用这一存储与安全模式。
-- 3FS 只是**云端存储层**；每台设备保留完整本地副本，离线可用。客户端不直接依赖挂载 3FS，而是通过同步 API 访问个人文件夹；3FS 掉挂载时写操作 fail-closed，不回落到本地根盘。
+```bash
+cd /path/to/opendocs
+python3 -m opendocs.admin --db ./opendocs-data/state/opendocs.sqlite3 \
+  create-user --username alice --password-stdin <<<'change-me-now'
+python3 -m opendocs.app \
+  --data-root ./opendocs-data/state \
+  --storage-root ./opendocs-data/storage \
+  --host 127.0.0.1 --port 18100
+# 浏览器打开 http://127.0.0.1:18100/
+```
+
+同步客户端：
+
+```bash
+python3 client/opendocs_sync.py --server http://127.0.0.1:18100 \
+  login --username alice --device laptop
+python3 client/opendocs_sync.py sync --root ~/OpenDocs
+python3 client/opendocs_sync.py watch --root ~/OpenDocs      # 或 add 单个文件
+python3 client/opendocs_sync.py export --out ~/opendocs-export.zip
+```
+
+`.doc/.docx` 编辑需要 LibreOffice（`soffice` 在 PATH 或 `--soffice` / `OPEN_DOCS_SOFFICE`）。本机无 `soffice` 时其它功能正常，文档编辑接口返回 `503 conversion_unavailable`；<server-host> 已安装 `/usr/bin/soffice`。
+
+## 生产部署（<server-host> + 3FS）
+
+```bash
+# 在 <server-host> 以 root 运行（或把仓库 rsync 到本机后 sudo 执行）
+sudo python3 deploy/install.py --apply
+sudo python3 deploy/bootstrap_admin.py --apply   # 随机口令仅写 <state-dir>/admin-password (0600 root)
+sudo python3 deploy/smoke_prod.py                # 真实 3FS 落盘 + 上传/下载/Range/导出 + docx 编辑/版本
+```
+
+- 服务单元：`deploy/opendocs.service`（`ProtectSystem=strict`、`ReadWritePaths=/var/lib/opendocs <storage-root>`，`--require-mount --expect-fstype fuse.hf3fs --expect-source hf3fs.research3fs`）。
+- 数据根：`<storage-root>`；状态库 `<state-dir>/opendocs.sqlite3`。
+- 部署检查：`sudo python3 deploy/install.py --check`。
+- 公网入口（DNS/TLS/Caddy 路由）需按现网发布窗口另行接入；当前仅内网 `http://<server-host>:18110`。当前 HTTP 入口未启用 `--secure-cookie`；接入 HTTPS 边缘后再启用。
+- Windows 包：`cd platforms/desktop && npm run prepare:win && electron-builder --win zip ...`（构建缓存与 `vendor/python` 不进 Git）；产物已在 6005 测试账号 实测。
 
 ## 复用现有模块
 
-原则：**不重复造 UI、存储与认证轮子**，在已有模块上补齐 OpenDocs 缺的身份、权限、版本与同步层。详细差异与接入方案见 [docs/module-reuse.md](docs/module-reuse.md)。
+| 现成模块 | 来源 | 复用内容 |
+| --- | --- | --- |
+| Office 2019 网页版 | `mch/web` `oss-alternatives/apps/office2019/` | Word 模块、零构建前端、DOCX 基础导入导出、文档 CRUD → `opendocs/vendor/office2019/` + `office_bridge.py` |
+| 云盘 file-drive | `mch/web` `ops/file-drive/` | 3FS 挂载校验、原子上传、Range/zip、回收站、口令+TOTP 会话/CSRF/限速/审计、路径 jail 等模式 → `storage.py`/`store.py`/`auth.py`/`app.py` |
+| 飞书网页复刻 | `mch/web` `oss-alternatives/apps/feishu/` | 本地账号形态、工作区视图与文档冲突提示思路（后续协作界面复用）；OpenDocs 侧重建多用户身份/权限与 3FS 存储 |
+| Obsidian 全平台复刻 | `mch/obsidian`（页面：docs.ai4everyone.top/projects/opensource/obsidian.html） | Electron 桌面壳、preload/contextBridge、`vault-fs` 安全原语、Capacitor Android 壳与同步构建脚本、node:test 与 MIT 归属 → `platforms/` |
+| feishu-clone / wechat-clone | v8 参考页 | 仅作交互与本机只读同步展示参考，不作代码依赖 |
 
-| 现成模块 | 来源（`mch/web`） | 复用内容 | 需补齐的缺口 |
-| --- | --- | --- | --- |
-| Office 2019 网页版 | `oss-alternatives/apps/office2019/` | Word/Excel/PPT 等零构建前端、文档 CRUD、DOCX/XLSX/PPTX 基础导入导出、PWA 壳 | 无账号/权限、无实时协作、复杂对象不保证往返 |
-| 飞书网页复刻 | `oss-alternatives/apps/feishu/` | 工作区壳与消息/通讯录/云文档/日历/会议视图、本地账号形态、文档块级合并与冲突提示、HTML 清洗 | 无 SSO/MFA/细粒度权限、单进程广播、非 CRDT |
-| 云盘（file-drive） | `ops/file-drive/` | 3FS/NFS/ZFS 存储抽象、原子上传、Range 下载、zip、回收站、TOTP 会话、CSRF、限速、审计、路径 jail | 单账号、仅 Web、无同步协议/版本/冲突副本 |
-| feishu-clone / wechat-clone | `v8/feishu-clone.html`、`v8/wechat-clone.html` | 桌面 IM 交互与“本机只读采集 + 网页展示”参考 | 外置/演示页，仓内无可直接依赖的模块；仅作交互参考 |
+详见 [docs/module-reuse.md](docs/module-reuse.md)。
+
+## 目录
+
+```
+opendocs/            服务端包（app/auth/storage/store/office_bridge/common + vendor/office2019 + web/ + tests/）
+client/              桌面同步 CLI（opendocs_sync.py + tests/）
+platforms/desktop/   Electron 桌面壳（复用 Obsidian 全平台复刻壳）
+platforms/android/   Capacitor Android 壳（复用 Obsidian 全平台复刻工程与构建链）
+deploy/              生产部署脚本与 systemd 模板
+docs/                需求、架构、模块复用、实现规范、验证记录
+```
 
 ## 文档
 
-- [docs/requirements.md](docs/requirements.md)：首批功能需求、边界与验收口径。
-- [docs/architecture.md](docs/architecture.md)：本地优先架构、3FS 数据布局、同步/编辑/登录/安全设计。
-- [docs/module-reuse.md](docs/module-reuse.md)：现有模块能力、缺口与接入方案。
-
-## 迭代方向
-
-- **M0**：规划文档与模块复用审计（当前）。
-- **M1**：3FS 个人文件夹服务、多用户认证、同步 API、桌面端目录监听与增量同步。
-- **M2**：接入 Office 2019 Word 模块编辑 docx、doc 转换、版本历史与预览。
-- **M3**：飞书工作区视图接入、移动端/Web 客户端、共享与实时协作。
+- [docs/requirements.md](docs/requirements.md)：功能需求与验收口径
+- [docs/architecture.md](docs/architecture.md)：架构、3FS 数据布局、同步/编辑/登录/安全
+- [docs/module-reuse.md](docs/module-reuse.md)：现有模块能力、缺口与接入
+- [docs/implementation-spec.md](docs/implementation-spec.md)：模块/API 契约
+- [docs/VERIFICATION.md](docs/VERIFICATION.md)：实际验证命令、判定行与未完成边界
 
 ## 边界
 
-- 首批不做 IM / 审批 / 日历等完整组织协同套件，不做自研 docx 排版与公式计算引擎，不做全盘任意文件监听。
-- 独立项目，与 Obsidian、飞书/钉钉、WPS/Microsoft Office 均无关联、无授权；相关名称仅作事实性描述。
+- 首批不做完整 IM/审批/日历等组织协同套件、不做自研 docx 排版引擎、不做全盘任意文件监听。
+- 端到端加密、移动端后台同步、企业 SSO/字段级权限、实时 CRDT 协作不在本批范围。
+- Windows 安装包未签名/未做 NSIS；Android 未产出 APK / 未真机验证；Linux/macOS OpenDocs 品牌包未产出。
+- 独立项目，与 Obsidian、飞书/钉钉、WPS/Microsoft Office 均无关联、无授权；相关名称仅作事实性描述。复用的 `mch/obsidian` 代码为 MIT 许可，归属说明见 `platforms/` 与 `docs/module-reuse.md`。

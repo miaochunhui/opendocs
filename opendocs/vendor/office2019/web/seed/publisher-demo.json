@@ -1,0 +1,117 @@
+{
+  "kind": "publisher",
+  "name": "活动传单（示例）",
+  "payload": {
+    "schema": 1,
+    "pages": [
+      {
+        "id": "p-5howi6z",
+        "bg": "#ffffff",
+        "elements": [
+          {
+            "id": "e-co9wpny",
+            "type": "rect",
+            "x": 0,
+            "y": 0,
+            "w": 816,
+            "h": 230,
+            "text": "",
+            "style": {
+              "fill": "#077568",
+              "color": "#ffffff",
+              "radius": 3
+            }
+          },
+          {
+            "id": "e-hem4fq5",
+            "type": "text",
+            "x": 64,
+            "y": 78,
+            "w": 680,
+            "h": 80,
+            "text": "秋季发布会",
+            "style": {
+              "size": 48,
+              "bold": true,
+              "color": "#ffffff"
+            }
+          },
+          {
+            "id": "e-4nqszwx",
+            "type": "text",
+            "x": 66,
+            "y": 166,
+            "w": 680,
+            "h": 32,
+            "text": "2026 年 10 月 · 线上直播",
+            "style": {
+              "size": 17,
+              "color": "#d9f2ee"
+            }
+          },
+          {
+            "id": "e-kzmshqd",
+            "type": "text",
+            "x": 64,
+            "y": 296,
+            "w": 680,
+            "h": 54,
+            "text": "把想法变成作品",
+            "style": {
+              "size": 30,
+              "bold": true,
+              "color": "#201f1e"
+            }
+          },
+          {
+            "id": "e-qx7zcif",
+            "type": "text",
+            "x": 64,
+            "y": 366,
+            "w": 680,
+            "h": 90,
+            "text": "这是一份用 Publisher 网页版排版的传单。双击文字编辑；拖动左上角手柄移动对象。",
+            "style": {
+              "size": 15,
+              "color": "#605e5c"
+            }
+          },
+          {
+            "id": "e-bcab3ky",
+            "type": "rect",
+            "x": 64,
+            "y": 500,
+            "w": 688,
+            "h": 3,
+            "text": "",
+            "style": {
+              "fill": "#e1dfdd",
+              "color": "#ffffff",
+              "radius": 3
+            }
+          },
+          {
+            "id": "e-v0wquwp",
+            "type": "text",
+            "x": 64,
+            "y": 540,
+            "w": 680,
+            "h": 120,
+            "text": "时间：10 月 17 日 16:00\n地点：线上会议\n报名：example.com/event",
+            "style": {
+              "size": 16,
+              "color": "#323130"
+            }
+          }
+        ]
+      }
+    ],
+    "active": 0,
+    "zoom": 75,
+    "page": {
+      "size": "letter",
+      "orientation": "portrait"
+    },
+    "template": "flyer"
+  }
+}

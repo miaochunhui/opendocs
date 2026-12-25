@@ -1,0 +1,88 @@
+{
+  "name": "opendocs-desktop",
+  "productName": "OpenDocs",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OpenDocs Electron 桌面壳（Windows / macOS / Linux，源自 Obsidian Web MIT 实现）",
+  "main": "main.cjs",
+  "author": "top.ai4everyone",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/",
+    "prepare:win": "node scripts/prepare-win-runtime.mjs",
+    "dist:linux": "electron-builder --linux AppImage zip --config.electronDist=node_modules/electron/dist",
+    "dist:win": "node scripts/prepare-win-runtime.mjs && electron-builder --win nsis zip --config.electronDist=node_modules/electron/dist",
+    "dist:mac": "electron-builder --mac zip --config.electronDist=node_modules/electron/dist"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "top.ai4everyone.opendocs",
+    "productName": "OpenDocs",
+    "copyright": "OpenDocs (desktop shell derived from Obsidian Web, MIT)",
+    "directories": {
+      "output": "<local-build-dir>",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "vault-fs.mjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../../opendocs/web",
+        "to": "web",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../../client/opendocs_sync.py",
+        "to": "client/opendocs_sync.py"
+      },
+      {
+        "from": "../../opendocs/__init__.py",
+        "to": "opendocs/__init__.py"
+      },
+      {
+        "from": "../../opendocs/common.py",
+        "to": "opendocs/common.py"
+      },
+      {
+        "from": "vendor/python",
+        "to": "python",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "dir"
+      ],
+      "category": "Office",
+      "icon": "build/icon.png"
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dmg",
+        "zip"
+      ],
+      "category": "public.app-category.productivity",
+      "icon": "build/icon.png"
+    }
+  }
+}

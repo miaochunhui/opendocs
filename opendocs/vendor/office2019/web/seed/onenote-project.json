@@ -1,0 +1,67 @@
+{
+  "kind": "onenote",
+  "name": "项目笔记",
+  "payload": {
+    "schema": 1,
+    "notebooks": [
+      {
+        "id": "n-qcjvlv9",
+        "name": "项目笔记",
+        "color": "#7719aa",
+        "sections": [
+          {
+            "id": "s-h3u4hka",
+            "name": "项目计划",
+            "color": "#7719aa",
+            "pages": [
+              {
+                "id": "p-69q3xo5",
+                "title": "项目概览",
+                "html": "<h1>Office 2019 网页版</h1><p><b>目标：</b>在浏览器里复刻 Office 2019 的界面与核心编辑体验。</p><h2>范围</h2><ul><li>Word / Excel / PowerPoint / OneNote / Outlook</li><li>生产与开发双入口</li><li>文档保存在本机服务端</li></ul><h2>里程碑</h2><table><tr><th>阶段</th><th>状态</th></tr><tr><td>界面外壳</td><td>完成</td></tr><tr><td>核心编辑器</td><td>完成</td></tr><tr><td>公网验收</td><td>进行中</td></tr></table>",
+                "updated": "2026-10-17T07:47:35.512Z"
+              },
+              {
+                "id": "p-unlvvv1",
+                "title": "风险与决策",
+                "html": "<h2>已知边界</h2><p>不读写 Office 二进制格式；不接 Microsoft 365 云。</p><h2>决策</h2><p>先做高频功能，再用保真度台账跟踪缺口。</p>",
+                "updated": "2026-10-17T07:47:35.512Z"
+              }
+            ]
+          },
+          {
+            "id": "s-23u08sy",
+            "name": "会议记录",
+            "color": "#217346",
+            "pages": [
+              {
+                "id": "p-6y7iimb",
+                "title": "2026-10-17 周会",
+                "html": "<h2>参会</h2><p>产品、前端、infra</p><h2>结论</h2><ul><li>两个入口同时上线。</li><li>文档页与主页入口同批发布。</li></ul><h2>待办</h2><label><input type=\"checkbox\" checked> 完成公网验收</label><br><label><input type=\"checkbox\"> 补充导入导出</label>",
+                "updated": "2026-10-17T07:47:35.512Z"
+              }
+            ]
+          },
+          {
+            "id": "s-myuuyo8",
+            "name": "待办",
+            "color": "#b7472a",
+            "pages": [
+              {
+                "id": "p-j5g9t89",
+                "title": "本周待办",
+                "html": "<h2>本周</h2><label><input type=\"checkbox\" checked> 完成部署</label><br><label><input type=\"checkbox\" checked> 写文档</label><br><label><input type=\"checkbox\"> 性能优化</label><br><label><input type=\"checkbox\"> 无障碍检查</label>",
+                "updated": "2026-10-17T07:47:35.512Z"
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "active": {
+      "n": 0,
+      "s": 0,
+      "p": 0
+    },
+    "template": "project"
+  }
+}
