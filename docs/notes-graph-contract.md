@@ -30,7 +30,7 @@ class NotesService:
   "stats": {"notes": 2, "attachments": 1, "edges": 3, "unresolved": 1, "backlinks": 3},
   "notes": [{
     "path": "notes/a.md", "title": "A", "aliases": ["AA"], "tags": ["tag"],
-    "size": 123, "sha256": "…", "version_id": "…", "updated_at": "…",
+    "size": 123, "sha256": "…", "version_id": "…", "created_at": "…", "updated_at": "…",
     "outgoing": [{"target": "b", "raw": "[[b]]", "resolved_path": "notes/b.md",
                   "kind": "note|attachment|null", "heading": "", "block": "",
                   "alias": "B", "embed": false}],
@@ -75,10 +75,14 @@ class NotesService:
    - **超链接跳转**：点击 wikilink / 本地 md 链接 → 按 `/api/v1/notes/index` 的 `outgoing.resolved_path` 打开目标笔记；若无解析结果，弹确认后按规则创建新 `.md` 文件并打开；`#heading` 可尝试滚动到对应标题；`![[attachment]]` 跳转/提示下载；所有链接点击不能触发页面跳走丢失会话。顶部提供“编辑/预览”切换；编辑为 textarea，保存按钮（含 base_version，409 冲突提示并重新加载元数据/冲突不覆盖）；新建笔记（输入名称，保存 `.md`）。
    - 右侧/下方显示当前笔记的 **反向链接**（backlinks，点击跳转来源笔记）、**出链**（outgoing，含未解析状态）、标签；显示当前内容来源路径与版本提示。
    - 笔记保存成功后刷新 index 与列表/反向链接（并发出请求）。
-3. **图谱视图**：
+3. **左侧笔记列表排序（Obsidian 风格）**：
+   - 搜索框右侧排序按钮弹出菜单（分组+勾选）：文件名 (A-Z)、文件名 (Z-A)、编辑时间 (从新到旧，默认)、编辑时间 (从旧到新)、创建时间 (从新到旧)、创建时间 (从旧到新)。
+   - 文件名按标题用 `localeCompare('zh-CN', {numeric:true, sensitivity:'base'})` 排序；时间按 ISO 8601 字符串排序（新→旧或旧→新），相等时以标题/路径升序作稳定 tie-break。
+   - 选择写入同名 Cookie `opendocs_notes_sort`（Path=/; Max-Age=1y; SameSite=Lax）并在刷新/重开后恢复；不得使用 localStorage/sessionStorage（Web 静态门禁止）。
+4. **图谱视图**：
    - 从 `/api/v1/notes/index` 的 `graph` 渲染关系图谱（Canvas 优先，或 SVG）：确定性/稳定力导向布局，节点大小按 degree、颜色按 kind/标签/分组，显示边；支持鼠标拖动节点、滚轮缩放、拖背景平移、点击节点跳转到对应笔记（打开笔记视图；附件节点提示/打开文件）；悬停高亮节点与相邻边/显示标题。
    - 工具栏：搜索过滤（节点标题/路径/标签/`tag:`/`path:`）、显示/隐藏附件（kind=attachment，Obsidian `showAttachments` 默认关）、显示/隐藏未解析幽灵节点（由 `index.unresolved` 合成虚线节点/边，Obsidian `hideUnresolved=false` 默认开，点击创建笔记）、显示/隐藏孤立节点（Obsidian 默认开）、箭头开关（Obsidian `showArrow` 默认关）、局部/全局（局部仅当前笔记 1-hop 邻居）、重置视图；统计 notes/edges/unresolved；未解析链接列表（汇总+可点击创建/跳转）。
    - 空状态（无笔记）提示新建第一篇笔记；图谱自适应尺寸/resize；适配深色主题；避免内存泄漏（重复切换/刷新时重建/清理旧监听与 RAF）。
    - 大数据集（Obsidian 库导入，>1000 节点）：力导向斥力使用空间网格局部计算，低缩放时仅显示高连接度节点标签（放大后增加）；节点/边绘制与命中测试保持 O(n+e)。
-4. 静态检查：`node --check opendocs/web/app.js`（及新增 js）；`python3 opendocs/web/static_check.py` 通过（如新增 id/endpoint 需同步其规则且不削弱既有检查）；补充针对笔记/图谱的静态自测（若 static_check 支持）。
-5. 完成后返回一行 `DONE web-notes tests=PASS` 或 `FAIL web-notes reason=...`。
+5. 静态检查：`node --check opendocs/web/app.js`（及新增 js）；`python3 opendocs/web/static_check.py` 通过（如新增 id/endpoint 需同步其规则且不削弱既有检查）；补充针对笔记/图谱的静态自测（若 static_check 支持）。
+6. 完成后返回一行 `DONE web-notes tests=PASS` 或 `FAIL web-notes reason=...`。

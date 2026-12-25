@@ -502,7 +502,7 @@ class StoreSyncExportTests(StoreTestBase):
         for e in man["entries"]:
             self.assertEqual(set(e.keys()),
                              {"file_id", "path", "name", "kind", "current_version_id",
-                              "sha256", "size", "updated_at"})
+                              "sha256", "size", "created_at", "updated_at"})
         self.store.delete_path("u1", "a.txt")
         man2 = self.store.manifest("u1")
         self.assertNotIn("a.txt", [e["path"] for e in man2["entries"]])

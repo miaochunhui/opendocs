@@ -29,6 +29,144 @@
   let listQuery = '';
   let graphController = null;
   let notesModuleApi = null;
+  const NOTES_SORT_OPTIONS = [
+    { id: 'name_asc', label: '文件名 (A-Z)', field: 'name', dir: 1 },
+    { id: 'name_desc', label: '文件名 (Z-A)', field: 'name', dir: -1 },
+    { id: 'mtime_desc', label: '编辑时间 (从新到旧)', field: 'updated', dir: -1 },
+    { id: 'mtime_asc', label: '编辑时间 (从旧到新)', field: 'updated', dir: 1 },
+    { id: 'ctime_desc', label: '创建时间 (从新到旧)', field: 'created', dir: -1 },
+    { id: 'ctime_asc', label: '创建时间 (从旧到新)', field: 'created', dir: 1 },
+  ];
+  const NOTES_SORT_COOKIE = 'opendocs_notes_sort';
+  function readSortPreference() {
+    try {
+      const parts = String(document.cookie || '').split(';');
+      for (let i = 0; i < parts.length; i += 1) {
+        const part = parts[i];
+        const idx = part.indexOf('=');
+        if (idx > 0 && part.slice(0, idx).trim() === NOTES_SORT_COOKIE) {
+          return decodeURIComponent(part.slice(idx + 1).trim());
+        }
+      }
+    } catch (err) {
+      void err;
+    }
+    return '';
+  }
+
+  function saveSortPreference(mode) {
+    try {
+      document.cookie = NOTES_SORT_COOKIE + '=' + encodeURIComponent(mode) + '; Path=/; Max-Age=31536000; SameSite=Lax';
+    } catch (err) {
+      void err;
+    }
+  }
+
+  let notesSortMode = (function () {
+    const saved = readSortPreference();
+    if (saved && NOTES_SORT_OPTIONS.some(function (option) { return option.id === saved; })) return saved;
+    return 'mtime_desc';
+  })();
+
+  function currentSortOption() {
+    return NOTES_SORT_OPTIONS.find(function (option) { return option.id === notesSortMode; }) || NOTES_SORT_OPTIONS[2];
+  }
+
+  function compareNotesForList(a, b) {
+    const option = currentSortOption();
+    let av;
+    let bv;
+    if (option.field === 'name') {
+      av = String((a && (a.title || basename(a.path))) || '');
+      bv = String((b && (b.title || basename(b.path))) || '');
+      const nameCmp = av.localeCompare(bv, 'zh-CN', { numeric: true, sensitivity: 'base' });
+      if (nameCmp !== 0) return nameCmp * option.dir;
+    } else if (option.field === 'updated') {
+      av = String((a && a.updated_at) || '');
+      bv = String((b && b.updated_at) || '');
+      if (av !== bv) return (av < bv ? -1 : 1) * option.dir;
+    } else {
+      av = String((a && (a.created_at || a.updated_at)) || '');
+      bv = String((b && (b.created_at || b.updated_at)) || '');
+      if (av !== bv) return (av < bv ? -1 : 1) * option.dir;
+    }
+    const titleCmp = String((a && a.title) || '').localeCompare(String((b && b.title) || ''), 'zh-CN', { numeric: true, sensitivity: 'base' });
+    if (titleCmp !== 0) return titleCmp;
+    return String((a && a.path) || '').localeCompare(String((b && b.path) || ''), 'zh-CN', { numeric: true, sensitivity: 'base' });
+  }
+
+  function syncSortUi() {
+    const btn = $('notes-sort-btn');
+    const menu = $('notes-sort-menu');
+    const option = currentSortOption();
+    if (btn) {
+      btn.title = '排序方式：' + option.label;
+      btn.setAttribute('aria-label', '排序方式：' + option.label);
+    }
+    if (menu) {
+      Array.prototype.forEach.call(menu.querySelectorAll('[data-sort]'), function (item) {
+        item.setAttribute('aria-checked', item.getAttribute('data-sort') === notesSortMode ? 'true' : 'false');
+      });
+    }
+  }
+
+  function setSortMenuOpen(open) {
+    const menu = $('notes-sort-menu');
+    const btn = $('notes-sort-btn');
+    if (!menu || !btn) return;
+    const next = open === undefined ? menu.classList.contains('hidden') : !!open;
+    menu.classList.toggle('hidden', !next);
+    btn.setAttribute('aria-expanded', next ? 'true' : 'false');
+  }
+
+  function setNotesSortMode(mode) {
+    if (!NOTES_SORT_OPTIONS.some(function (option) { return option.id === mode; })) return;
+    notesSortMode = mode;
+    saveSortPreference(mode);
+    syncSortUi();
+    setSortMenuOpen(false);
+    renderNoteList();
+  }
+
+  function bindSortMenuEvents() {
+    const btn = $('notes-sort-btn');
+    const menu = $('notes-sort-menu');
+    if (btn) {
+      btn.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        setSortMenuOpen();
+      });
+      btn.addEventListener('keydown', function (ev) {
+        if (ev.key === 'ArrowDown') {
+          ev.preventDefault();
+          setSortMenuOpen(true);
+          const first = menu && menu.querySelector('[data-sort]');
+          if (first) first.focus();
+        }
+      });
+    }
+    if (menu) {
+      menu.addEventListener('click', function (ev) {
+        const target = ev.target && ev.target.closest ? ev.target.closest('[data-sort]') : null;
+        if (!target) return;
+        setNotesSortMode(String(target.getAttribute('data-sort') || ''));
+      });
+      menu.addEventListener('keydown', function (ev) {
+        if (ev.key === 'Escape') {
+          ev.preventDefault();
+          setSortMenuOpen(false);
+          if (btn) btn.focus();
+        }
+      });
+    }
+    document.addEventListener('click', function (ev) {
+      if (!menu || menu.classList.contains('hidden')) return;
+      const wrap = menu.parentElement;
+      if (wrap && ev.target && wrap.contains(ev.target)) return;
+      setSortMenuOpen(false);
+    });
+    syncSortUi();
+  }
 
   function $(id) {
     return document.getElementById(id);
@@ -451,11 +589,7 @@
       }
       return;
     }
-    const notes = indexData.notes.slice().sort(function (a, b) {
-      const at = String((a && a.title) || '').localeCompare(String((b && b.title) || ''), 'zh-CN');
-      if (at !== 0) return at;
-      return String((a && a.path) || '').localeCompare(String((b && b.path) || ''), 'zh-CN');
-    });
+    const notes = indexData.notes.slice().sort(compareNotesForList);
     const query = listQuery.trim().toLowerCase();
     const filtered = notes.filter(function (note) {
       return matchesListQuery(note, query);
@@ -2824,6 +2958,7 @@
         renderNoteList();
       });
     }
+    bindSortMenuEvents();
 
     const editBtn = $('notes-edit-btn');
     if (editBtn) editBtn.addEventListener('click', enterEditMode);
@@ -2899,6 +3034,7 @@
     activeView = 'files';
     const search = $('notes-search');
     if (search) search.value = '';
+    setSortMenuOpen(false);
     const editor = $('notes-editor');
     if (editor) {
       editor.value = '';

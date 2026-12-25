@@ -18,7 +18,7 @@ cd platforms/desktop && node --test tests/
 
 node --check opendocs/web/app.js && node --check opendocs/web/notes.js
 python3 opendocs/web/static_check.py
-# OK: web static checks passed (ids=88, js_ids=81, endpoints=21, css=20910 bytes, app.js=40685 bytes, notes.js=102949 bytes)
+# OK: web static checks passed (ids=90, js_ids=83, endpoints=21, css=22523 bytes, app.js=40685 bytes, notes.js=107872 bytes)
 
 # 真实 Chrome headless + CDP 笔记/图谱 UI 检查（临时服务 + 种子笔记；结果见 §5）
 node <local-tmp>/notes_ui_check.mjs --url http://127.0.0.1:18190/ --user uicheck --password-file <local-tmp>/notes-ui-password.txt --out-dir <local-tmp>/notes-ui-evidence
@@ -141,6 +141,19 @@ VAULT_GRAPH_UI verdict=PASS checks=11 failed=0 graph_ms=101 out=<evidence-dir>
   覆盖：笔记列表 1201 项加载、图谱统计 `笔记 1201 · 边 1124 · 未解析 320`、画布尺寸、默认控件状态（附件关/未解析开/孤立开/箭头关/按钮=关系图谱）、未解析开关（显示节点 1481→1201）、附件开关、箭头开关、搜索 `00_人的需求`（显示 1 节点）、悬浮 tooltip 并点击跳转 `00_人的需求`（连接 190）成功、无 JS 异常/console error；暖启动笔记列表加载约 1.2s（冷启动首次含服务端索引构建约 8s）。
 - 既有种子库 UI 回归仍 PASS：`OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0`。
 - 证据：`<evidence-dir>`（`summary.json`、`vault-01-notes-list.png`、`vault-02-graph.png`、`vault-03-graph-search.png`、`result.json`、`vault_graph_check.mjs`）。
+
+### 5A.1 左侧笔记列表多种排序（Obsidian 风格，2026-12-25）
+
+- 排序菜单（搜索框右侧 ⇅ 按钮）：文件名 (A-Z)、文件名 (Z-A)、编辑时间 (从新到旧，默认)、编辑时间 (从旧到新)、创建时间 (从新到旧)、创建时间 (从旧到新)；分组分隔线 + 当前项 ✓（`aria-checked`）；选择持久化到 `opendocs_notes_sort` Cookie（1 年，SameSite=Lax），刷新后保持；不使用 localStorage/sessionStorage（静态门禁止）。
+- 数据：`GET /api/v1/notes/index` 笔记项新增 `created_at`（文件创建时间）；`store.manifest` 同步暴露 `created_at`。已导入管理员账号的 1212 个文件用 7z 归档 `Modified` 时间回填 `files.updated_at`（UTC，1212/1212 命中，0 缺失），因此编辑时间排序反映 Obsidian 库原始修改时间；归档不含原始创建时间，`created_at` 保留导入时间（创建时间排序按该字段稳定排序）。
+- 真实 Chrome headless + CDP 对公网 `https://opendocs.ai4everyone.top/`（管理员账号，1201 笔记）验证：
+
+```
+VAULT_SORT_UI verdict=PASS checks=19 failed=0 out=<evidence-dir>
+```
+
+  覆盖：默认 `mtime_desc`（按钮 title/aria 与菜单 ✓）、菜单 6 项标签/2 条分隔线/展开状态、逐一选择 6 种排序后列表顺序与按同一口径计算的期望完全一致（含 1201 条）、选择写入 Cookie/刷新后保持、无 JS/console 错误；截图 `sort/notes-sort-menu.png`、结果 `sort/result.json`。
+- 本地静态检查通过：`ids=90 js_ids=83 endpoints=21 css=22523 bytes notes.js=107872 bytes`；服务端/API 测试 101 项通过（store manifest 增 `created_at` 键已同步断言）。
 
 ## 6. 边界与未完成
 

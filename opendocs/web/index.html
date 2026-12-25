@@ -103,7 +103,20 @@
           <button id="notes-new-btn" class="btn btn-small primary" type="button">新建笔记</button>
         </div>
         <div class="notes-search-wrap">
-          <input id="notes-search" class="notes-search" type="search" placeholder="搜索标题或路径" aria-label="搜索笔记">
+          <div class="notes-search-row">
+            <input id="notes-search" class="notes-search" type="search" placeholder="搜索标题或路径" aria-label="搜索笔记">
+            <button id="notes-sort-btn" class="notes-sort-btn" type="button" title="排序方式：编辑时间 (从新到旧)" aria-label="排序方式" aria-haspopup="menu" aria-expanded="false">⇅</button>
+          </div>
+          <div id="notes-sort-menu" class="notes-sort-menu hidden" role="menu" aria-label="笔记排序方式">
+            <button type="button" role="menuitemradio" data-sort="name_asc" aria-checked="false">文件名 (A-Z)</button>
+            <button type="button" role="menuitemradio" data-sort="name_desc" aria-checked="false">文件名 (Z-A)</button>
+            <hr>
+            <button type="button" role="menuitemradio" data-sort="mtime_desc" aria-checked="true">编辑时间 (从新到旧)</button>
+            <button type="button" role="menuitemradio" data-sort="mtime_asc" aria-checked="false">编辑时间 (从旧到新)</button>
+            <hr>
+            <button type="button" role="menuitemradio" data-sort="ctime_desc" aria-checked="false">创建时间 (从新到旧)</button>
+            <button type="button" role="menuitemradio" data-sort="ctime_asc" aria-checked="false">创建时间 (从旧到新)</button>
+          </div>
         </div>
         <ul id="notes-list" class="notes-list"></ul>
         <p id="notes-list-empty" class="empty hidden"></p>

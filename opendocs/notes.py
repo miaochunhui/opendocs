@@ -307,7 +307,7 @@ def _parse_note_text(content: str, path: str) -> dict:
 
 class _NoteRecord:
     __slots__ = ("path", "dir", "name", "stem", "title", "aliases", "tags",
-                 "size", "sha256", "version_id", "updated_at", "links")
+                 "size", "sha256", "version_id", "created_at", "updated_at", "links")
 
     def __init__(self, entry: dict):
         path = str(entry.get("path", ""))
@@ -321,6 +321,7 @@ class _NoteRecord:
         self.size = int(entry.get("size") or 0)
         self.sha256 = str(entry.get("sha256") or "")
         self.version_id = entry.get("current_version_id") or ""
+        self.created_at = str(entry.get("created_at") or "")
         self.updated_at = str(entry.get("updated_at") or "")
         self.links: list[dict] = []
 
@@ -627,6 +628,7 @@ class NotesService:
                 "size": rec.size,
                 "sha256": rec.sha256,
                 "version_id": rec.version_id,
+                "created_at": rec.created_at,
                 "updated_at": rec.updated_at,
                 "outgoing": outgoing,
                 "unresolved": unresolved,

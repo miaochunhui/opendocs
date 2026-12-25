@@ -703,6 +703,8 @@ Back to [[Alpha#Intro]] and [[A]] and [ref](../kb/Alpha.md).
         notes = {n["path"]: n for n in idx["notes"]}
         self.assertEqual(sorted(notes.keys()), ["kb/Alpha.md", "kb/Beta.md", "kb/Gamma.md"])
         a = notes["kb/Alpha.md"]
+        self.assertTrue(a.get("created_at"), "note must expose created_at for list sorting")
+        self.assertTrue(a.get("updated_at"), "note must expose updated_at for list sorting")
         self.assertEqual(a["title"], "Alpha Note")
         self.assertEqual(a["aliases"], ["A", "Alpha One"])
         self.assertEqual(sorted(a["tags"]), ["inline-tag", "project", "test"])

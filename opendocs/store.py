@@ -1107,6 +1107,7 @@ class FileStore:
                 "current_version_id": r["current_version_id"],
                 "sha256": r["sha256"] or "",
                 "size": int(r["size"] or 0),
+                "created_at": r["created_at"],
                 "updated_at": r["updated_at"],
             } for r in rows]
             return {"cursor": cursor, "entries": entries}
