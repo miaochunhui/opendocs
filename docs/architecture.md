@@ -93,6 +93,15 @@
 - 高保真需求走回退路径：用户用本地 Word/WPS/LibreOffice 编辑，OpenDocs 只负责同步与版本。
 - 如果需要更强的 docx 保真/实时协作，再评估 OnlyOffice Docs / Collabora Online（WOPI）；不在首批自研排版引擎。
 
+## 4A. 笔记、Wikilink 与关系图谱（FR-5）
+
+- `opendocs/notes.py`：`NotesService(store).build_index(user_id)` 以 `store.manifest` + `store.read_content` 为数据源，解析笔记 frontmatter（title/aliases/tags）、wikilink/嵌入/普通本地 Markdown 链接（剔除代码块与行内代码），按相对路径 → 根路径 → basename/附件 → 别名解析目标，生成 outgoing、unresolved、backlinks、graph nodes/edges/degree 与 stats。
+- 附件节点仅在链接解析到/embed 时进入 graph.nodes；`stats.attachments` 统计 live 非笔记文件总数。未解析链接不进入 graph，但返回 `unresolved` 列表供 UI 创建。
+- 缓存键为 manifest 指纹（file_id/version_id/sha256/size），写操作（新建/编辑/move/delete）后自动失效；多用户隔离、LRU、线程锁。
+- HTTP：`GET /api/v1/notes/index`（认证同 `/api/v1`）。笔记读取/保存/新建复用现有 files API；编辑带 `X-OpenDocs-Base-Version`，冲突 409 不覆盖。
+- Web 前端：`opendocs/web/notes.js` + `app.js` 视图切换（文件/笔记/图谱）。Markdown 渲染全部基于 DOM `textContent` 构建（先转义后渲染，防 XSS）；wikilink 点击按 index 的 resolved_path 打开，未解析链接确认后在源目录/根创建并打开；反向链接/出链/标签面板随索引刷新。
+- 关系图谱：零依赖 Canvas 力导向布局（确定性初始位置、弹簧-斥力迭代、DPR 适配、拖拽/背景平移/滚轮缩放、搜索过滤、附件/孤立节点/局部 1-hop、节点 hover tooltip 与点击跳转笔记、未解析链接列表创建）。配色兼容浅/深色主题。
+
 ## 5. 多客户端登录与安全（FR-3）
 
 - **账号**：每用户独立账号；首批口令 + 6 位 TOTP（复用 `file-drive` 的会话密钥、HMAC cookie、CSRF、失败限速、TOTP 重放计数与审计实现），预留 OIDC / passkey / 2FA。

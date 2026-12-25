@@ -39,6 +39,11 @@
     <header class="topbar">
       <div class="brand">OpenDocs</div>
       <div class="top-actions">
+        <div class="view-nav" role="group" aria-label="视图切换">
+          <button id="btn-view-files" class="btn view-btn active" type="button" aria-pressed="true">文件</button>
+          <button id="btn-view-notes" class="btn view-btn" type="button" aria-pressed="false">笔记</button>
+          <button id="btn-view-graph" class="btn view-btn" type="button" aria-pressed="false">图谱</button>
+        </div>
         <button id="btn-new-word" class="btn" type="button">新建 Word</button>
         <button id="btn-refresh" class="btn" type="button">刷新</button>
         <button id="btn-trash" class="btn" type="button">回收站</button>
@@ -56,7 +61,7 @@
       <span id="status-message" class="status-message" role="status"></span>
     </div>
 
-    <main class="layout">
+    <main id="files-view" class="layout">
       <section class="panel files-panel">
         <div class="panel-head files-head">
           <nav id="breadcrumb" class="breadcrumb" aria-label="当前路径"></nav>
@@ -90,6 +95,80 @@
         <div id="side-content" class="side-content"></div>
       </aside>
     </main>
+
+    <section id="notes-view" class="notes-view hidden" aria-label="笔记">
+      <aside class="panel notes-side notes-list-panel">
+        <div class="panel-head">
+          <h2 class="side-title">笔记</h2>
+          <button id="notes-new-btn" class="btn btn-small primary" type="button">新建笔记</button>
+        </div>
+        <div class="notes-search-wrap">
+          <input id="notes-search" class="notes-search" type="search" placeholder="搜索标题或路径" aria-label="搜索笔记">
+        </div>
+        <ul id="notes-list" class="notes-list"></ul>
+        <p id="notes-list-empty" class="empty hidden"></p>
+      </aside>
+
+      <section class="panel notes-main">
+        <div class="panel-head notes-toolbar">
+          <div class="notes-title-wrap">
+            <h2 id="notes-title" class="notes-title">选择或新建一篇笔记</h2>
+            <p id="notes-meta" class="muted small break"></p>
+          </div>
+          <div class="notes-toolbar-actions">
+            <button id="notes-edit-btn" class="btn btn-small hidden" type="button">编辑</button>
+            <button id="notes-preview-btn" class="btn btn-small hidden" type="button">预览</button>
+            <button id="notes-save-btn" class="btn btn-small primary hidden" type="button">保存</button>
+            <button id="notes-cancel-btn" class="btn btn-small hidden" type="button">取消</button>
+          </div>
+        </div>
+        <div id="notes-status" class="notes-status muted small" role="status"></div>
+        <article id="notes-content" class="notes-content"></article>
+        <textarea id="notes-editor" class="notes-editor hidden" spellcheck="false" aria-label="Markdown 编辑器"></textarea>
+      </section>
+
+      <aside class="panel notes-side notes-info-panel">
+        <section class="notes-section">
+          <h3 class="notes-section-title">标签</h3>
+          <div id="notes-tags" class="notes-tags"></div>
+        </section>
+        <section class="notes-section">
+          <h3 class="notes-section-title">反向链接</h3>
+          <div id="notes-backlinks" class="notes-links"></div>
+        </section>
+        <section class="notes-section">
+          <h3 class="notes-section-title">出链</h3>
+          <div id="notes-outgoing" class="notes-links"></div>
+        </section>
+        <section class="notes-section">
+          <h3 class="notes-section-title">来源与版本</h3>
+          <div id="notes-source" class="notes-source muted small"></div>
+        </section>
+      </aside>
+    </section>
+
+    <section id="graph-view" class="graph-view hidden" aria-label="关系图谱">
+      <div class="panel graph-panel">
+        <div class="graph-toolbar">
+          <input id="graph-search" class="graph-search" type="search" placeholder="搜索标题 / 路径 / 标签 (tag:xxx)" aria-label="搜索图谱节点">
+          <label class="check-label"><input id="graph-show-attachments" type="checkbox" checked> 附件</label>
+          <label class="check-label"><input id="graph-show-orphans" type="checkbox" checked> 孤立节点</label>
+          <label class="check-label"><input id="graph-local-mode" type="checkbox"> 局部（当前笔记 1-hop）</label>
+          <button id="graph-reset" class="btn btn-small" type="button">重置视图</button>
+          <button id="graph-refresh" class="btn btn-small" type="button">刷新</button>
+          <span id="graph-stats" class="muted small graph-stats"></span>
+        </div>
+        <div id="graph-canvas-wrap" class="graph-canvas-wrap">
+          <canvas id="graph-canvas" class="graph-canvas" tabindex="0" aria-label="笔记关系图谱"></canvas>
+          <div id="graph-tooltip" class="graph-tooltip hidden"></div>
+          <div id="graph-empty" class="graph-empty hidden"></div>
+        </div>
+        <div class="graph-unresolved">
+          <h3 class="notes-section-title">未解析链接</h3>
+          <ul id="graph-unresolved" class="graph-unresolved-list"></ul>
+        </div>
+      </div>
+    </section>
   </div>
 
   <dialog id="dlg-mkdir" class="dialog">
@@ -123,6 +202,22 @@
     </form>
   </dialog>
 
+  <dialog id="dlg-new-note" class="dialog">
+    <form id="form-new-note" class="form-stack">
+      <h2>新建笔记</h2>
+      <label class="field">
+        <span>笔记名称</span>
+        <input id="new-note-name" name="name" type="text" autocomplete="off" maxlength="250" placeholder="例如：想法/新笔记" required>
+      </label>
+      <p class="muted small">自动补全 .md 后缀；使用 / 可创建子目录。</p>
+      <p id="new-note-error" class="error" role="alert"></p>
+      <div class="dialog-actions">
+        <button id="new-note-cancel" class="btn" type="button">取消</button>
+        <button id="new-note-ok" class="btn primary" type="submit">创建并编辑</button>
+      </div>
+    </form>
+  </dialog>
+
   <dialog id="dlg-devices" class="dialog dialog-wide">
     <div class="form-stack">
       <div class="dialog-head">
@@ -134,6 +229,7 @@
     </div>
   </dialog>
 
+  <script src="notes.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

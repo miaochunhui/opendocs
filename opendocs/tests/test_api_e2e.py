@@ -127,7 +127,7 @@ class ApiE2ETest(unittest.TestCase):
         cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
         cls.thread.start()
         cls.http = HttpClient(cls.base)
-        for name in ("alice", "bob", "carol", "cxuser", "refreshuser", "rluser"):
+        for name in ("alice", "bob", "carol", "cxuser", "refreshuser", "rluser", "notesuser"):
             try:
                 cls.ctx.auth.create_user(name, f"password-{name}-1")
             except Exception:
@@ -656,6 +656,105 @@ class ApiE2ETest(unittest.TestCase):
         doc_after = updated2["document"]
         self.assertFalse(doc_after.get("file_path"))
         self.assertFalse(doc_after.get("file_id"))
+
+    def test_15_notes_index_wikilinks_backlinks_graph(self):
+        s = self.login("notesuser", "notes-device")
+        tok = s["access_token"]
+
+        def put(rel, data: bytes):
+            q = urllib.parse.quote(rel, safe="")
+            status, _, res = self.http.request("PUT", "/api/v1/files/upload?path=" + q, body=data, token=tok)
+            self.assertEqual(status, 201, res)
+            return res
+
+        alpha = """---
+aliases: [A, Alpha One]
+tags: [project, test]
+---
+# Alpha Note
+
+See [[Beta|B note]] and [[missing note]].
+Embed ![[pic.png]] and relative [Gamma](./Gamma.md#sec).
+#inline-tag
+`[[ignored-inline]]`
+```
+[[ignored-fence]]
+```
+"""
+        beta = """# Beta
+
+Back to [[Alpha#Intro]] and [[A]] and [ref](../kb/Alpha.md).
+```js
+// [[ignored-code]]
+```
+"""
+        put("kb/Alpha.md", alpha.encode("utf-8"))
+        put("kb/Beta.md", beta.encode("utf-8"))
+        put("kb/Gamma.md", "# Gamma\n".encode("utf-8"))
+        put("kb/pic.png", b"\x89PNG\r\n\x1a\nfake")
+        put("kb/unlinked.bin", b"\x00\x01\x02")
+        # auth required
+        status, _, _ = self.http.request("GET", "/api/v1/notes/index")
+        self.assertEqual(status, 401)
+        status, _, idx = self.http.request("GET", "/api/v1/notes/index", token=tok)
+        self.assertEqual(status, 200, idx)
+        self.assertEqual(idx["stats"]["notes"], 3)
+        self.assertEqual(idx["stats"]["attachments"], 2)  # stats counts all non-note files; graph only referenced attachments
+        notes = {n["path"]: n for n in idx["notes"]}
+        self.assertEqual(sorted(notes.keys()), ["kb/Alpha.md", "kb/Beta.md", "kb/Gamma.md"])
+        a = notes["kb/Alpha.md"]
+        self.assertEqual(a["title"], "Alpha Note")
+        self.assertEqual(a["aliases"], ["A", "Alpha One"])
+        self.assertEqual(sorted(a["tags"]), ["inline-tag", "project", "test"])
+        outgoing = {o["raw"]: o for o in a["outgoing"]}
+        self.assertEqual(outgoing["[[Beta|B note]]"]["resolved_path"], "kb/Beta.md")
+        self.assertEqual(outgoing["[[Beta|B note]]"]["alias"], "B note")
+        self.assertEqual(outgoing["![[pic.png]]"]["resolved_path"], "kb/pic.png")
+        self.assertEqual(outgoing["![[pic.png]]"]["kind"], "attachment")
+        self.assertTrue(outgoing["![[pic.png]]"]["embed"])
+        self.assertEqual(outgoing["[Gamma](./Gamma.md#sec)"]["resolved_path"], "kb/Gamma.md")
+        self.assertEqual(outgoing["[Gamma](./Gamma.md#sec)"]["heading"], "sec")
+        self.assertEqual([u["target"] for u in a["unresolved"]], ["missing note"])
+        # code spans/fences are ignored
+        self.assertFalse(any("ignored" in o["raw"] for o in a["outgoing"]))
+        b = notes["kb/Beta.md"]
+        b_out = {o["raw"]: o for o in b["outgoing"]}
+        self.assertEqual(b_out["[[Alpha#Intro]]"]["resolved_path"], "kb/Alpha.md")
+        self.assertEqual(b_out["[[Alpha#Intro]]"]["heading"], "Intro")
+        self.assertEqual(b_out["[[A]]"]["resolved_path"], "kb/Alpha.md")  # alias resolution
+        self.assertEqual(b_out["[ref](../kb/Alpha.md)"]["resolved_path"], "kb/Alpha.md")
+        # backlinks on Alpha from Beta (twice via Alpha#Intro and alias A, plus md ref)
+        froms = {x["from"] for x in a["backlinks"]}
+        self.assertEqual(froms, {"kb/Beta.md"})
+        self.assertGreaterEqual(len(a["backlinks"]), 2)
+        # graph nodes/edges/degrees
+        nodes = {n["path"]: n for n in idx["graph"]["nodes"]}
+        self.assertEqual(sorted(nodes.keys()), ["kb/Alpha.md", "kb/Beta.md", "kb/Gamma.md", "kb/pic.png"])
+        self.assertEqual(nodes["kb/pic.png"]["kind"], "attachment")
+        self.assertGreaterEqual(nodes["kb/Alpha.md"]["degree"], 4)
+        edges = {(e["source"], e["target"]) for e in idx["graph"]["edges"]}
+        self.assertIn(("kb/Alpha.md", "kb/Beta.md"), edges)
+        self.assertIn(("kb/Alpha.md", "kb/Gamma.md"), edges)
+        self.assertIn(("kb/Alpha.md", "kb/pic.png"), edges)
+        self.assertIn(("kb/Beta.md", "kb/Alpha.md"), edges)
+        self.assertNotIn("kb/unlinked.bin", nodes)
+        self.assertEqual([(u["from"], u["target"]) for u in idx["unresolved"]],
+                         [("kb/Alpha.md", "missing note")])
+        # cache invalidation: rename Gamma -> Delta, Alpha's relative link becomes unresolved
+        status, _, moved = self.http.request("POST", "/api/v1/files/move", token=tok,
+                                             json_body={"from": "kb/Gamma.md", "to": "kb/Delta.md"})
+        self.assertEqual(status, 200, moved)
+        status, _, idx2 = self.http.request("GET", "/api/v1/notes/index", token=tok)
+        notes2 = {n["path"]: n for n in idx2["notes"]}
+        self.assertIn("kb/Delta.md", notes2)
+        self.assertNotIn("kb/Gamma.md", notes2)
+        a2 = notes2["kb/Alpha.md"]
+        self.assertEqual(sorted(u["target"] for u in a2["unresolved"]), ["./Gamma.md", "missing note"])
+        # another user's index is isolated
+        b_login = self.login("bob", "bob-notes")
+        status, _, bidx = self.http.request("GET", "/api/v1/notes/index", token=b_login["access_token"])
+        self.assertEqual(status, 200, bidx)
+        self.assertNotIn("kb/Alpha.md", {n["path"] for n in bidx["notes"]})
 
 
 if __name__ == "__main__":

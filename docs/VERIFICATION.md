@@ -7,8 +7,8 @@
 ```bash
 cd /path/to/opendocs
 python3 -m unittest opendocs.tests.test_auth opendocs.tests.test_storage \
-  opendocs.tests.test_store opendocs.tests.test_office opendocs.tests.test_api_e2e
-# Ran 84 tests ... OK (skipped=3，均为需 soffice 的真实转换用例)
+  opendocs.tests.test_store opendocs.tests.test_office opendocs.tests.test_notes opendocs.tests.test_api_e2e
+# Ran 100 tests ... OK (skipped=3，均为需 soffice 的真实转换用例)
 
 python3 -m unittest discover -s client/tests
 # Ran 26 tests ... OK
@@ -16,9 +16,13 @@ python3 -m unittest discover -s client/tests
 cd platforms/desktop && node --test tests/
 # tests 19 / pass 19 / fail 0
 
-node --check opendocs/web/app.js
+node --check opendocs/web/app.js && node --check opendocs/web/notes.js
 python3 opendocs/web/static_check.py
-# OK: web static checks passed (ids=45, js_ids=44, endpoints=19, css=10420 bytes, js=36640 bytes)
+# OK: web static checks passed (ids=86, js_ids=79, endpoints=21, css=20910 bytes, app.js=40685 bytes, notes.js=95923 bytes)
+
+# 真实 Chrome headless + CDP 笔记/图谱 UI 检查（临时服务 + 种子笔记；结果见 §5）
+node <local-tmp>/notes_ui_check.mjs --url http://127.0.0.1:18190/ --user uicheck --password-file <local-tmp>/notes-ui-password.txt --out-dir <local-tmp>/notes-ui-evidence
+# OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
 
 node platforms/android/scripts/check-config.mjs
 # [check-config] PASS: appId=top.ai4everyone.opendocs appName=OpenDocs local+remote config, manifest INTERNET/cleartext, android project
@@ -31,6 +35,7 @@ node platforms/android/scripts/check-config.mjs
 - Office 桥接：word 文档 CRUD、linked 文件按 `file_id` 跟随 move/rename、入回收站后链接失效不复活旧路径、冲突副本、`.doc` 转换、导出/导入、payload 结构校验 422；无 soffice 时真实转换用例跳过。
 - API e2e：健康/配置、登录与权限、文件生命周期、Range 206/416/HEAD、版本恢复、move/delete（含 base 冲突）/trash/purge、导出 zip、block 上传 + commit、冲突 409 + 冲突副本、多用户 ACL、设备吊销、Cookie+CSRF（含 Office API 写请求 CSRF）、refresh cookie 轮换与 access 过期续期、TOTP 登录、静态资源、双设备客户端同步/冲突/导出/add/watch、linked docx move/trash。
 - 客户端：chunker 确定性、忽略规则、0600 状态、401 refresh 重试、双向同步、本地/远端删除（带 base_version）、重命名识别走 `/files/move`、watch 断网容错重试、冲突保留双方内容、watch/--once、add、export。
+- 笔记/图谱索引：frontmatter title/aliases/tags、wikilink（别名/标题/块/嵌入/自链接）、普通本地 Markdown 链接（含 heading 片段）、相对路径/根路径/同名/别名解析、附件与图片、代码块与行内代码忽略、未解析链接、backlinks、graph 节点/边/degree、缓存失效（新建/移动/删除后）、多用户隔离、中文/空格文件名。
 
 ## 2. <server-host>（<server-host>，Python 3.10.12，LibreOffice 7.3.7.2）
 
@@ -38,8 +43,8 @@ node platforms/android/scripts/check-config.mjs
 rsync ... ./ <server-host>:/tmp/opendocs-verify/
 ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest \
   opendocs.tests.test_auth opendocs.tests.test_storage opendocs.tests.test_store \
-  opendocs.tests.test_office opendocs.tests.test_api_e2e'
-# Ran 84 tests ... OK   （含真实 soffice 的 DOCX 往返、.doc→.docx、API docx 新建/编辑保存、linked move/trash）
+  opendocs.tests.test_office opendocs.tests.test_notes opendocs.tests.test_api_e2e'
+# Ran 100 tests ... OK   （含真实 soffice 的 DOCX 往返、.doc→.docx、API docx 新建/编辑保存、linked move/trash、notes API e2e）
 
 ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest discover -s client/tests'
 # Ran 26 tests ... OK
@@ -58,7 +63,7 @@ ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest discover -s cl
 {"verdict":"PASS","storage_ok":true,"mounted":true,"on_3fs":true,"docx_ok":true,"problems":[]}
 ```
 
-验证内容：真实登录 → 上传文件到个人文件夹（落 3FS 用户 blocks）→ 下载/字节比对 → Range 206 → 导出 zip 校验 → Office 2019 Word 模块新建 docx、读取、修改正文保存（生成新版本）→ 导出 docx 校验 → 删除/清空回收站 → 登出。
+验证内容：真实登录 → 上传文件到个人文件夹（落 3FS 用户 blocks）→ 下载/字节比对 → Range 206 → 导出 zip 校验 → `GET /api/v1/notes/index` 返回 200（notes/graph）→ Office 2019 Word 模块新建 docx、读取、修改正文保存（生成新版本）→ 导出 docx 校验 → 删除/清空回收站 → 登出。生产 `/notes.js`、`/app.js`、`/` 均 200，`/api/v1/notes/index` 现读 `version=1 stats={notes:0,attachments:3,...}`（opendocs 测试账号无笔记文件）。
 
 ## 4. Windows 6005 实测（优先平台）
 
@@ -81,7 +86,21 @@ OPENDOCS_WIN_6005 verdict=PASS user=<windows-user> app=0.1.0 server=http://<serv
 
 - 文档站 remote-login 页同步更新：`v8/remote-login.html` v28→v29（发布后重钉 v8 expect_current；`verify_v8` / `V8_LINKCHECK` PASS）。
 
-## 5. 边界与未完成
+## 5. 笔记 / Wikilink / 关系图谱验证（2026-12-25）
+
+- 服务端 API：`opendocs/tests/test_notes.py` 15 项 + `test_api_e2e.py::test_15` 全过（本机与 <server-host> 均通过）：`/api/v1/notes/index` 鉴权、frontmatter、wikilink 别名/标题/嵌入/附件、普通 Markdown 本地链接、未解析、代码块忽略、backlinks、graph nodes/edges/degree、move 后缓存失效、多用户隔离。
+- 真实 Chrome headless + CDP（`<local-tmp>/notes_ui_check.mjs`，种子笔记 Alpha/Beta/Gamma + pic.png，截图与结果 `<evidence-dir>`）：
+
+```
+OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
+```
+
+覆盖 17 项：登录、笔记列表、Markdown + wikilink 渲染、标签面板、XSS 安全（无 script 注入）、点击 `[[Beta|B note]]` 跳转 Beta、反向链接面板显示 Alpha、点击反向链接跳回 Alpha、编辑并保存生成新版本（versions=2）、未解析链接 `[[missing note]]` 确认后创建并打开、图谱统计（笔记 4 · 边 6 · 未解析 0）、Canvas 尺寸、未解析列表、图谱节点 hover tooltip + 点击节点跳转到 missing note 笔记、图谱搜索过滤（显示 1 节点）、切回文件视图正常、无 JS 异常/console error。
+
+- 视觉截图：`01-notes-alpha.png`、`02-notes-beta.png`、`03-notes-edited.png`、`04-graph.png`；操作记录 `result.json`。
+- 另修复笔记“新建笔记”主按钮文字与背景同色问题（`.btn-small.primary` 显式使用 `--primary-text`）。
+
+## 6. 边界与未完成
 
 - 公开域名/DNS/TLS/边缘 Caddy 路由尚未接入：当前生产服务仅在内网 `<server-host>:18110` 可达（HTTP，LAN）。
 - Windows：已产出并实测 x64 zip；未构建 NSIS 安装包，未签名；驱动/防火墙未改（仅 RDP 会话内测试）。

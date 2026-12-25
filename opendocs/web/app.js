@@ -14,6 +14,8 @@
 
   let refreshPromise = null;
   let statusTimer = null;
+  let notesModule = null;
+  let currentView = 'files';
 
   function $(id) {
     return document.getElementById(id);
@@ -166,6 +168,44 @@
     return data;
   }
 
+  async function rawFetch(method, path, options) {
+    const opts = options || {};
+    const useAuth = opts.auth !== false;
+    const methodUpper = String(method || 'GET').toUpperCase();
+    const headers = Object.assign({}, opts.headers || {});
+    if (opts.body !== undefined && !headers['Content-Type']) {
+      headers['Content-Type'] = 'application/octet-stream';
+    }
+    const applyCsrf = function () {
+      if (useAuth && ['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(methodUpper) !== -1 && state.csrf) {
+        headers['X-CSRF-Token'] = state.csrf;
+      }
+    };
+    applyCsrf();
+    const send = function () {
+      return fetch(path, {
+        method: methodUpper,
+        headers: headers,
+        body: opts.body,
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+    };
+    let res = await send();
+    if (res.status === 401 && useAuth && opts.retry !== false && !opts._refreshed) {
+      opts._refreshed = true;
+      const refreshed = await tryRefresh();
+      if (refreshed) {
+        applyCsrf();
+        res = await send();
+      }
+    }
+    if (res.status === 401 && useAuth && state.user) {
+      handleSessionExpired('会话已过期，请重新登录');
+    }
+    return res;
+  }
+
   function clearAuthState() {
     state.user = null;
     state.device = null;
@@ -177,7 +217,7 @@
   }
 
   function closeAllDialogs() {
-    ['dlg-mkdir', 'dlg-new-word', 'dlg-devices'].forEach(function (id) {
+    ['dlg-mkdir', 'dlg-new-word', 'dlg-devices', 'dlg-new-note'].forEach(function (id) {
       const dlg = $(id);
       if (dlg && dlg.open) {
         try {
@@ -202,6 +242,8 @@
   function showLogin(message) {
     closeAllDialogs();
     closeSidePanel();
+    if (notesModule && typeof notesModule.reset === 'function') notesModule.reset();
+    setAppView('files');
     const appView = $('app-view');
     const loginView = $('login-view');
     if (appView) appView.classList.add('hidden');
@@ -227,6 +269,7 @@
     setLoginError('');
     renderUser();
     closeSidePanel();
+    setAppView('files');
   }
 
   function handleSessionExpired(message) {
@@ -324,6 +367,10 @@
 
   function isOfficeName(name) {
     return /\.docx?$/i.test(String(name || ''));
+  }
+
+  function isNoteName(name) {
+    return /\.(md|markdown)$/i.test(String(name || ''));
   }
 
   /* ---------- Health ---------- */
@@ -472,6 +519,14 @@
           openVersions(p);
         });
         tdActions.appendChild(verBtn);
+
+        if (isNoteName(name)) {
+          const noteBtn = makeButton('打开笔记', 'btn-small primary');
+          noteBtn.addEventListener('click', function () {
+            openNoteFromFiles(p);
+          });
+          tdActions.appendChild(noteBtn);
+        }
 
         if (isOfficeName(name)) {
           const editBtn = makeButton('编辑', 'btn-small primary');
@@ -1076,6 +1131,42 @@
     }
     const next = current === 'dark' ? 'light' : 'dark';
     root.setAttribute('data-theme', next);
+    if (notesModule && typeof notesModule.onThemeChange === 'function') notesModule.onThemeChange();
+  }
+
+  /* ---------- Views / notes bridge ---------- */
+
+  function setAppView(view) {
+    const next = view === 'notes' || view === 'graph' ? view : 'files';
+    const prev = currentView;
+    currentView = next;
+    const viewIds = { files: 'files-view', notes: 'notes-view', graph: 'graph-view' };
+    Object.keys(viewIds).forEach(function (key) {
+      const el = $(viewIds[key]);
+      if (el) el.classList.toggle('hidden', key !== next);
+    });
+    const navItems = [
+      ['files', 'btn-view-files'],
+      ['notes', 'btn-view-notes'],
+      ['graph', 'btn-view-graph'],
+    ];
+    navItems.forEach(function (item) {
+      const btn = $(item[1]);
+      if (!btn) return;
+      const active = item[0] === next;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (notesModule && typeof notesModule.enter === 'function') notesModule.enter(next);
+    if (next === 'files' && prev !== 'files' && state.user) {
+      loadFiles(state.cwd);
+    }
+  }
+
+  function openNoteFromFiles(path) {
+    if (!path) return;
+    setAppView('notes');
+    if (notesModule && typeof notesModule.openNote === 'function') notesModule.openNote(path);
   }
 
   /* ---------- Bindings / bootstrap ---------- */
@@ -1087,10 +1178,28 @@
     const logoutBtn = $('btn-logout');
     if (logoutBtn) logoutBtn.addEventListener('click', handleLogout);
 
+    const viewButtons = [
+      ['btn-view-files', 'files'],
+      ['btn-view-notes', 'notes'],
+      ['btn-view-graph', 'graph'],
+    ];
+    viewButtons.forEach(function (pair) {
+      const btn = $(pair[0]);
+      if (btn) {
+        btn.addEventListener('click', function () {
+          setAppView(pair[1]);
+        });
+      }
+    });
+
     const refreshBtn = $('btn-refresh');
     if (refreshBtn) {
       refreshBtn.addEventListener('click', function () {
-        loadFiles(state.cwd);
+        if (currentView === 'notes' || currentView === 'graph') {
+          if (notesModule && typeof notesModule.enter === 'function') notesModule.enter(currentView);
+        } else {
+          loadFiles(state.cwd);
+        }
         loadHealth();
         const devDlg = $('dlg-devices');
         if (devDlg && devDlg.open) loadDevices();
@@ -1148,6 +1257,20 @@
   }
 
   function init() {
+    if (window.OpenDocsNotes && typeof window.OpenDocsNotes.init === 'function') {
+      notesModule = window.OpenDocsNotes.init({
+        request: request,
+        rawFetch: rawFetch,
+        notify: notify,
+        errorText: errorText,
+        state: state,
+        loadFiles: loadFiles,
+        switchView: setAppView,
+        isNoteName: isNoteName,
+        formatTime: formatTime,
+        formatBytes: formatBytes,
+      });
+    }
     bindEvents();
     restoreSession();
     loadHealth();

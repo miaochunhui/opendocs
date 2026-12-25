@@ -64,7 +64,8 @@
 - **复用方式（OpenDocs `platforms/`）**
   - 桌面壳：复用其 Electron 主进程结构、`contextBridge` 预加载安全边界、`vault-fs` 本地文件安全原语与 node:test；改为加载 OpenDocs 服务（`OPENDOCS_SERVER`，默认 `http://127.0.0.1:18100`），菜单提供同步文件夹选择并通过 `client/opendocs_sync.py` 触发 `sync`/`watch`。
   - Android 壳：复用其 Capacitor 工程结构、`sync-web.mjs` 与 Gradle 构建链；`appId=top.ai4everyone.opendocs`、`appName=OpenDocs`，从 `opendocs/web` 复制前端并支持 `OPENDOCS_SERVER` 远程入口，增加 `INTERNET` 权限（LAN cleartext 仅开发用）。
-  - 保留 MIT 归属说明；不复用其 Obsidian Markdown 前端与本地 IndexedDB vault（OpenDocs 文档编辑用 Office 2019 Word 模块，笔记/知识库前端作为后续可选模块）。
+  - 保留 MIT 归属说明；本地 IndexedDB vault 不复用（OpenDocs 用 3FS 云端个人文件夹 + 本地同步 CLI）。
+  - **笔记/图谱语义复用**：OpenDocs 的 `opendocs/notes.py` 与 `opendocs/web/notes.js` 按 Obsidian 复刻的 wikilink/别名/标题块锚点/嵌入/frontmatter/tags/反向链接/关系图谱口径实现（`parseWikiInner`、链接解析优先级、图谱节点/边与局部 1-hop、节点点击打开等），但以云个人文件夹为数据源、零依赖 Canvas 自绘；未直接复制其 931 行 `graph.js`/3676 行 `markdown.js`（避免耦合其本地 vault API 与 CSS）。
 - **边界**：Windows/macOS 未签名、Android 未真机运行等边界沿用其验证口径；OpenDocs 侧壳层的实际验证以 `docs/VERIFICATION.md` 为准。
 
 ## 4. feishu-clone / wechat-clone（参考页）

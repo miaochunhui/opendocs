@@ -26,6 +26,7 @@ from .common import (
     safe_rel_path,
 )
 from .auth import AuthError, AuthService
+from .notes import NotesError, NotesService
 from .office_bridge import OfficeError, OfficeService
 from .storage import StorageBackend, StorageError
 from .store import FileStore, StoreError
@@ -98,6 +99,7 @@ class AppContext:
             self.backend,
             trash_retention_days=cfg.trash_retention_days,
         )
+        self.notes = NotesService(self.store)
         self.office: OfficeService | None = None
         if cfg.office_enabled and os.path.isdir(cfg.vendor_dir):
             try:
@@ -360,7 +362,7 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
             self._send(status, headers, body)
         except AppError as exc:
             self._error(exc.status, exc.code, exc.message)
-        except (AuthError, StorageError, StoreError, OfficeError) as exc:
+        except (AuthError, StorageError, StoreError, OfficeError, NotesError) as exc:
             self._error(int(getattr(exc, "status", 400)), str(getattr(exc, "code", "error")),
                         str(getattr(exc, "message", "") or str(exc)))
         except PathError as exc:
@@ -394,7 +396,7 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
                 "version": __version__,
                 "max_upload_bytes": cfg.max_upload_bytes,
                 "max_block_bytes": cfg.max_block_bytes,
-                "features": {"office": ctx.office is not None},
+                "features": {"office": ctx.office is not None, "notes": True},
             })
         if path == "/api/v1/auth/login" and method == "POST":
             return self._handle_login()
@@ -727,6 +729,9 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
             p = self._authenticate()
             res = ctx.store.manifest(self._uid(p))
             return 200, self._json_headers(), _json_bytes(res)
+        if path == "/api/v1/notes/index" and method == "GET":
+            p = self._authenticate()
+            return 200, self._json_headers(), _json_bytes(ctx.notes.build_index(self._uid(p)))
         if path == "/api/v1/docs/open" and method == "POST":
             p = self._authenticate()
             self._require_office()

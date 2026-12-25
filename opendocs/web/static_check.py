@@ -8,7 +8,8 @@ Checks:
   * no localStorage/sessionStorage, no innerHTML/document.write/eval sinks
   * all api/v1 paths used by the UI are in the documented allowlist
   * required feature markers (CSRF header, credential mode, endpoints)
-  * `node --check app.js` when node is available
+  * notes/graph feature markers and required view ids
+  * `node --check app.js` and `node --check notes.js` when node is available
 """
 from __future__ import annotations
 
@@ -30,6 +31,7 @@ ALLOWED_ENDPOINTS = {
     "api/v1/files",
     "api/v1/files/mkdir",
     "api/v1/files/upload",
+    "api/v1/files/meta",
     "api/v1/files/download",
     "api/v1/files/versions",
     "api/v1/files/restore",
@@ -41,6 +43,7 @@ ALLOWED_ENDPOINTS = {
     "api/v1/docs/open",
     "api/v1/docs/new",
     "api/v1/health",
+    "api/v1/notes/index",
 }
 
 REQUIRED_ENDPOINTS = {
@@ -52,6 +55,7 @@ REQUIRED_ENDPOINTS = {
     "api/v1/files",
     "api/v1/files/mkdir",
     "api/v1/files/upload",
+    "api/v1/files/meta",
     "api/v1/files/download",
     "api/v1/files/versions",
     "api/v1/files/restore",
@@ -63,6 +67,7 @@ REQUIRED_ENDPOINTS = {
     "api/v1/docs/open",
     "api/v1/docs/new",
     "api/v1/health",
+    "api/v1/notes/index",
 }
 
 
@@ -115,7 +120,7 @@ class PageParser(HTMLParser):
 
 def main() -> int:
     errors: list[str] = []
-    for name in ("index.html", "app.js", "style.css"):
+    for name in ("index.html", "app.js", "notes.js", "style.css"):
         if not (HERE / name).is_file():
             errors.append(f"missing file: {name}")
     if errors:
@@ -123,7 +128,13 @@ def main() -> int:
         return 1
 
     html = (HERE / "index.html").read_text(encoding="utf-8")
-    js = (HERE / "app.js").read_text(encoding="utf-8")
+    js_files = {
+        "app.js": (HERE / "app.js").read_text(encoding="utf-8"),
+        "notes.js": (HERE / "notes.js").read_text(encoding="utf-8"),
+    }
+    app_js = js_files["app.js"]
+    notes_js = js_files["notes.js"]
+    js = app_js + "\n" + notes_js
     css = (HERE / "style.css").read_text(encoding="utf-8")
 
     parser = PageParser()
@@ -144,9 +155,10 @@ def main() -> int:
     js_ids |= set(re.findall(r"querySelector(?:All)?\(\s*['\"]#([A-Za-z0-9_-]+)['\"]\s*\)", js))
     # The app uses a local `$('id')` helper; collect its literal lookups too.
     js_ids |= set(re.findall(r"\$\(\s*['\"]([^'\"]+)['\"]\s*\)", js))
-    # Confirm the `$` helper delegates to getElementById.
-    if not re.search(r"function\s+\$\([^)]*\)\s*\{\s*return\s+document\.getElementById\(", js):
-        errors.append("app.js `$` helper must use document.getElementById")
+    # Confirm each file's `$` helper delegates to getElementById.
+    for fname, source in js_files.items():
+        if not re.search(r"function\s+\$\([^)]*\)\s*\{\s*return\s+document\.getElementById\(", source):
+            errors.append(f"{fname} `$` helper must use document.getElementById")
     if len(js_ids) < 20:
         errors.append(f"unexpectedly few JS id references: {len(js_ids)}")
     for ident in sorted(js_ids - seen):
@@ -163,7 +175,9 @@ def main() -> int:
         errors.append("index.html must reference style.css")
     if "app.js" not in parser.asset_refs:
         errors.append("index.html must reference app.js")
-    if not parser.scripts or parser.scripts != ["app.js"]:
+    if "notes.js" not in parser.asset_refs:
+        errors.append("index.html must reference notes.js")
+    if not parser.scripts or parser.scripts != ["notes.js", "app.js"]:
         errors.append(f"unexpected script tags: {parser.scripts}")
     if re.search(r"https?://", html + "\n" + js + "\n" + css):
         errors.append("external http(s) URL found in web assets")
@@ -174,20 +188,23 @@ def main() -> int:
     if re.search(r"<script[^>]*>\s*[^<\s]", html, re.I):
         errors.append("inline script content found")
 
-    # Security checks.
+    # Security checks (apply to every web script).
     if re.search(r"\b(?:localStorage|sessionStorage)\b", js):
-        errors.append("app.js must not use localStorage/sessionStorage")
+        errors.append("web scripts must not use localStorage/sessionStorage")
     if re.search(r"\b(?:localStorage|sessionStorage)\b", html):
         errors.append("index.html must not use localStorage/sessionStorage")
-    for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
-        if sink in js:
-            errors.append(f"unsafe DOM/JS sink in app.js: {sink}")
+    for fname, source in js_files.items():
+        for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("):
+            if sink in source:
+                errors.append(f"unsafe DOM/JS sink in {fname}: {sink}")
     if "X-CSRF-Token" not in js:
-        errors.append("app.js must send X-CSRF-Token")
+        errors.append("web scripts must send X-CSRF-Token")
     if "credentials: 'same-origin'" not in js:
-        errors.append("app.js must use same-origin credentials for cookie session")
+        errors.append("web scripts must use same-origin credentials for cookie session")
     if "textContent" not in js:
-        errors.append("app.js must use textContent for dynamic text")
+        errors.append("web scripts must use textContent for dynamic text")
+    if "target = '_blank'" not in notes_js or "noopener noreferrer" not in notes_js:
+        errors.append("notes.js external links must use target=_blank with noopener noreferrer")
 
     # API endpoints allowlist check.
     found_js = set()
@@ -213,13 +230,32 @@ def main() -> int:
         if marker not in js:
             errors.append(f"missing feature marker in app.js: {marker}")
 
+    # Notes / graph feature markers and ids.
+    for ident in ("btn-view-notes", "btn-view-graph", "files-view", "notes-view",
+                  "notes-list", "notes-content", "notes-editor", "notes-backlinks",
+                  "notes-outgoing", "notes-tags", "notes-search", "graph-view",
+                  "graph-canvas", "graph-search", "graph-unresolved", "dlg-new-note"):
+        if ident not in seen:
+            errors.append(f"missing notes/graph feature id: {ident}")
+    for marker in ("api/v1/notes/index", "api/v1/files/meta", "X-OpenDocs-Base-Version",
+                   "err.status === 409", "renderMarkdown", "textContent", "getContext(",
+                   "requestAnimationFrame", "cancelAnimationFrame", "removeEventListener",
+                   "ResizeObserver", "confirm(", "scrollIntoView"):
+        if marker not in notes_js:
+            errors.append(f"missing notes/graph feature marker in notes.js: {marker}")
+    for marker in ("btn-view-notes", "btn-view-graph", "notesModule", "isNoteName",
+                   "dlg-new-note", "rawFetch"):
+        if marker not in app_js:
+            errors.append(f"missing notes view bridge marker in app.js: {marker}")
+
     # Optional node syntax check.
     node = shutil.which("node")
     if node:
-        proc = subprocess.run([node, "--check", str(HERE / "app.js")],
-                              capture_output=True, text=True)
-        if proc.returncode != 0:
-            errors.append("node --check failed: " + (proc.stderr or proc.stdout).strip())
+        for fname in js_files:
+            proc = subprocess.run([node, "--check", str(HERE / fname)],
+                                  capture_output=True, text=True)
+            if proc.returncode != 0:
+                errors.append(f"node --check {fname} failed: " + (proc.stderr or proc.stdout).strip())
     else:
         print("WARN: node not found; skipped node --check")
 
@@ -228,7 +264,8 @@ def main() -> int:
             print("FAIL:", err)
         return 1
     print(f"OK: web static checks passed (ids={len(seen)}, js_ids={len(js_ids)}, "
-          f"endpoints={len(found)}, css={len(css)} bytes, js={len(js)} bytes)")
+          f"endpoints={len(found)}, css={len(css)} bytes, "
+          f"app.js={len(app_js)} bytes, notes.js={len(notes_js)} bytes)")
     return 0
 
 

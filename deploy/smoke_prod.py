@@ -93,6 +93,10 @@ def main(argv: list[str] | None = None) -> int:
         with zipfile.ZipFile(io.BytesIO(zdata)) as z:
             if f"files/{rel}" not in z.namelist() or z.read(f"files/{rel}") != payload:
                 problems.append("export content mismatch")
+    # notes/wikilink/graph index endpoint
+    status, nidx = jreq(args.base, "GET", "/api/v1/notes/index", token=token)
+    if status != 200 or not isinstance(nidx, dict) or "graph" not in nidx:
+        problems.append(f"notes_index status={status}")
     # docx editing through the reused Office 2019 Word module (needs LibreOffice/soffice)
     docx_rel = f"selftest/smoke-{stamp}.docx"
     docx_ok = False

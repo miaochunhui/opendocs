@@ -73,6 +73,16 @@
   - 导出包解压即可读取全部文件与版本；再导入可还原目录与历史。
   - 去掉 OpenDocs 客户端后，用户仍能用其他软件打开导出文件。
 
+### FR-5 笔记、Wikilink 与关系图谱（Obsidian 式）
+
+- 个人文件夹中的 `.md/.markdown` 作为笔记；解析 `[[target|alias]]`、`[[target#heading|alias]]`、`[[target#^block]]`、`![[embed]]`、普通 Markdown 本地链接（忽略外链/纯锚点/代码块与行内代码）。
+- 链接解析：相对源目录 → 根路径（无扩展补 `.md/.markdown`）→ basename/附件名 → 别名；未解析链接进入 `unresolved`。
+- Frontmatter `title`/`aliases`/`tags` 与正文 `#tag`；标题优先级 frontmatter > 首个 `# ` > 文件名。
+- 提供 `GET /api/v1/notes/index`：notes（outgoing/unresolved/backlinks/tags）、graph（nodes/edges/degree）、unresolved、stats；按 manifest 指纹缓存失效、多用户隔离。
+- Web/桌面壳笔记视图：安全 Markdown 渲染、点击 wikilink/本地链接跳转、未解析链接确认创建并打开、反向链接/出链/标签面板、编辑保存（base_version 冲突保护，保存刷新索引）。
+- 关系图谱：Canvas 力导向布局；节点点击跳转笔记；拖拽/平移/缩放；搜索过滤；附件/孤立节点/局部 1-hop 开关；统计与未解析列表；深色主题与空状态。
+- 验收：API e2e（`test_15`）与真实 Chrome CDP UI 检查 17 项 PASS（登录、笔记列表、Markdown/wikilink 渲染、XSS 安全、wikilink 跳转、反向链接面板与跳转、编辑保存版本+1、未解析链接创建并打开、图谱统计/画布/未解析、图谱节点点击跳转、搜索过滤、文件视图兼容、无 JS 错误）。
+
 ## 3. 非功能需求
 
 - **安全**：路径 jail（拒绝 `..`、NUL、隐藏段、符号链接跟随），上传 `O_CREAT|O_EXCL|O_NOFOLLOW` + `fsync` + `rename` 原子落盘；最小权限运行、systemd 硬化；审计失败拒绝提交。
