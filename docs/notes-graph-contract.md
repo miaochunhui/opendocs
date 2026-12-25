@@ -77,7 +77,8 @@ class NotesService:
    - 笔记保存成功后刷新 index 与列表/反向链接（并发出请求）。
 3. **图谱视图**：
    - 从 `/api/v1/notes/index` 的 `graph` 渲染关系图谱（Canvas 优先，或 SVG）：确定性/稳定力导向布局，节点大小按 degree、颜色按 kind/标签/分组，显示边；支持鼠标拖动节点、滚轮缩放、拖背景平移、点击节点跳转到对应笔记（打开笔记视图；附件节点提示/打开文件）；悬停高亮节点与相邻边/显示标题。
-   - 工具栏：搜索过滤（节点标题/路径/标签）、显示/隐藏附件（kind=attachment）、显示/隐藏孤立节点（degree=0）、局部/全局（可选，局部仅当前笔记 1-hop 邻居）、重置视图；统计 notes/edges/unresolved；未解析链接列表（可点击创建/跳转）。
+   - 工具栏：搜索过滤（节点标题/路径/标签/`tag:`/`path:`）、显示/隐藏附件（kind=attachment，Obsidian `showAttachments` 默认关）、显示/隐藏未解析幽灵节点（由 `index.unresolved` 合成虚线节点/边，Obsidian `hideUnresolved=false` 默认开，点击创建笔记）、显示/隐藏孤立节点（Obsidian 默认开）、箭头开关（Obsidian `showArrow` 默认关）、局部/全局（局部仅当前笔记 1-hop 邻居）、重置视图；统计 notes/edges/unresolved；未解析链接列表（汇总+可点击创建/跳转）。
    - 空状态（无笔记）提示新建第一篇笔记；图谱自适应尺寸/resize；适配深色主题；避免内存泄漏（重复切换/刷新时重建/清理旧监听与 RAF）。
+   - 大数据集（Obsidian 库导入，>1000 节点）：力导向斥力使用空间网格局部计算，低缩放时仅显示高连接度节点标签（放大后增加）；节点/边绘制与命中测试保持 O(n+e)。
 4. 静态检查：`node --check opendocs/web/app.js`（及新增 js）；`python3 opendocs/web/static_check.py` 通过（如新增 id/endpoint 需同步其规则且不削弱既有检查）；补充针对笔记/图谱的静态自测（若 static_check 支持）。
 5. 完成后返回一行 `DONE web-notes tests=PASS` 或 `FAIL web-notes reason=...`。

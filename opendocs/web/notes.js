@@ -1700,7 +1700,9 @@
       height: 0,
       dpr: 1,
       query: '',
-      showAttachments: true,
+      showAttachments: false,
+      showUnresolved: true,
+      showArrows: false,
       showOrphans: true,
       localOnly: false,
       hoverId: '',
@@ -1749,11 +1751,13 @@
     function nodeRadius(node) {
       const degree = Math.max(0, degreeOf(node));
       const base = 4 + Math.min(12, Math.sqrt(degree) * 3.6);
+      if (node.kind === 'unresolved') return Math.max(4, base * 0.85);
       return node.kind === 'attachment' ? Math.max(4, base * 0.85) : base;
     }
 
     function nodeColor(node) {
       if (!node) return GRAPH_PALETTE[0];
+      if (node.kind === 'unresolved') return '#8b949e';
       if (node.kind === 'attachment') return '#b08968';
       const tags = Array.isArray(node.tags) ? node.tags : [];
       if (tags.length) {
@@ -1804,34 +1808,80 @@
         const b = indexById.get(String(edge.target));
         if (a !== undefined && b !== undefined && a !== b) edgeIdx.push([a, b]);
       });
-      const iterations = count <= 80 ? 200 : (count <= 200 ? 140 : 90);
-      const repulsion = 4600;
-      const springLen = 100;
-      const springK = 0.03;
-      const gravity = 0.006;
+      // Large vaults (Obsidian imports) use a spatial grid so repulsion is
+      // local rather than O(n^2): 1200+ nodes render in well under a second.
+      const large = count > 300;
+      const iterations = large ? 70 : (count <= 80 ? 200 : (count <= 200 ? 140 : 90));
+      const repulsion = large ? 3200 : 4600;
+      const springLen = large ? 85 : 100;
+      const springK = large ? 0.035 : 0.03;
+      const gravity = large ? 0.004 : 0.006;
       const damping = 0.82;
+      const cutoff2 = large ? 90000 : 640000; // 300^2 vs 800^2
+      const cellSize = 300;
       for (let iter = 0; iter < iterations; iter += 1) {
         const fx = new Float64Array(count);
         const fy = new Float64Array(count);
-        for (let i = 0; i < count; i += 1) {
-          for (let j = i + 1; j < count; j += 1) {
-            let dx = xs[j] - xs[i];
-            let dy = ys[j] - ys[i];
-            let d2 = dx * dx + dy * dy;
-            if (d2 < 0.01) {
-              dx = (((i * 13 + j * 7) % 7) - 3) + 0.5;
-              dy = (((i * 5 + j * 11) % 7) - 3) + 0.5;
-              d2 = dx * dx + dy * dy;
+        if (large) {
+          const buckets = new Map();
+          for (let i = 0; i < count; i += 1) {
+            const key = Math.floor(xs[i] / cellSize) + ',' + Math.floor(ys[i] / cellSize);
+            let arr = buckets.get(key);
+            if (!arr) { arr = []; buckets.set(key, arr); }
+            arr.push(i);
+          }
+          for (let i = 0; i < count; i += 1) {
+            const cx = Math.floor(xs[i] / cellSize);
+            const cy = Math.floor(ys[i] / cellSize);
+            for (let dxCell = -1; dxCell <= 1; dxCell += 1) {
+              for (let dyCell = -1; dyCell <= 1; dyCell += 1) {
+                const arr = buckets.get((cx + dxCell) + ',' + (cy + dyCell));
+                if (!arr) continue;
+                for (let n = 0; n < arr.length; n += 1) {
+                  const j = arr[n];
+                  if (j <= i) continue;
+                  let dx = xs[j] - xs[i];
+                  let dy = ys[j] - ys[i];
+                  let d2 = dx * dx + dy * dy;
+                  if (d2 < 0.01) {
+                    dx = (((i * 13 + j * 7) % 7) - 3) + 0.5;
+                    dy = (((i * 5 + j * 11) % 7) - 3) + 0.5;
+                    d2 = dx * dx + dy * dy;
+                  }
+                  if (d2 > cutoff2) continue;
+                  const dist = Math.sqrt(d2);
+                  const force = repulsion / d2;
+                  const ux = dx / dist;
+                  const uy = dy / dist;
+                  fx[i] -= ux * force;
+                  fy[i] -= uy * force;
+                  fx[j] += ux * force;
+                  fy[j] += uy * force;
+                }
+              }
             }
-            if (d2 > 640000) continue;
-            const dist = Math.sqrt(d2);
-            const force = repulsion / d2;
-            const ux = dx / dist;
-            const uy = dy / dist;
-            fx[i] -= ux * force;
-            fy[i] -= uy * force;
-            fx[j] += ux * force;
-            fy[j] += uy * force;
+          }
+        } else {
+          for (let i = 0; i < count; i += 1) {
+            for (let j = i + 1; j < count; j += 1) {
+              let dx = xs[j] - xs[i];
+              let dy = ys[j] - ys[i];
+              let d2 = dx * dx + dy * dy;
+              if (d2 < 0.01) {
+                dx = (((i * 13 + j * 7) % 7) - 3) + 0.5;
+                dy = (((i * 5 + j * 11) % 7) - 3) + 0.5;
+                d2 = dx * dx + dy * dy;
+              }
+              if (d2 > cutoff2) continue;
+              const dist = Math.sqrt(d2);
+              const force = repulsion / d2;
+              const ux = dx / dist;
+              const uy = dy / dist;
+              fx[i] -= ux * force;
+              fy[i] -= uy * force;
+              fx[j] += ux * force;
+              fy[j] += uy * force;
+            }
           }
         }
         for (let e = 0; e < edgeIdx.length; e += 1) {
@@ -1929,6 +1979,9 @@
       if (!g.showAttachments) {
         baseNodes = baseNodes.filter(function (node) { return node.kind !== 'attachment'; });
       }
+      if (!g.showUnresolved) {
+        baseNodes = baseNodes.filter(function (node) { return node.kind !== 'unresolved'; });
+      }
       if (!g.showOrphans) {
         baseNodes = baseNodes.filter(function (node) { return degreeOf(node) > 0; });
       }
@@ -1969,6 +2022,10 @@
         listEl.appendChild(li);
         return;
       }
+      const summary = document.createElement('li');
+      summary.className = 'muted small';
+      summary.textContent = '共 ' + items.length + ' 条未解析链接（点击创建笔记）';
+      listEl.appendChild(summary);
       items.forEach(function (item) {
         const li = document.createElement('li');
         const label = (item.raw || ('[[' + (item.target || '') + ']]')) + ' ← ' + (item.from_title || item.from || '');
@@ -2008,7 +2065,7 @@
       const parts = [String(node.title || node.id)];
       const nodePath = String(node.path || node.id || '');
       if (nodePath && nodePath !== String(node.title || '')) parts.push(nodePath);
-      parts.push(node.kind === 'attachment' ? '附件' : '笔记');
+      parts.push(node.kind === 'attachment' ? '附件' : (node.kind === 'unresolved' ? '未解析链接（点击创建）' : '笔记'));
       parts.push('连接 ' + String(degreeOf(node)));
       const tags = Array.isArray(node.tags) ? node.tags : [];
       if (tags.length) parts.push('#' + tags.slice(0, 4).join(' #'));
@@ -2079,14 +2136,49 @@
         ctx.beginPath();
         ctx.moveTo(x1, y1);
         ctx.lineTo(x2, y2);
-        ctx.globalAlpha = highlighted ? 0.95 : (hover ? 0.18 : 0.55);
+        if (edge.unresolved) ctx.setLineDash([4, 4]);
+        ctx.globalAlpha = highlighted ? 0.95 : (hover ? 0.18 : (edge.unresolved ? 0.35 : 0.55));
         ctx.strokeStyle = highlighted ? colors.primary : colors.edge;
         ctx.lineWidth = highlighted ? 2 : 1;
         ctx.stroke();
+        ctx.setLineDash([]);
+        if (g.showArrows) {
+          const dx = x2 - x1;
+          const dy = y2 - y1;
+          const len = Math.sqrt(dx * dx + dy * dy);
+          if (len > 6) {
+            const ux = dx / len;
+            const uy = dy / len;
+            const targetNode = g.nodeMap.get(String(edge.target));
+            const targetR = targetNode ? Math.max(3, nodeRadius(targetNode) * Math.min(1.6, Math.max(0.7, scale))) : 4;
+            const tipX = x2 - ux * (targetR + 1);
+            const tipY = y2 - uy * (targetR + 1);
+            const ah = 6;
+            ctx.beginPath();
+            ctx.moveTo(tipX, tipY);
+            ctx.lineTo(tipX - ux * ah - uy * ah * 0.55, tipY - uy * ah + ux * ah * 0.55);
+            ctx.lineTo(tipX - ux * ah + uy * ah * 0.55, tipY - uy * ah - ux * ah * 0.55);
+            ctx.closePath();
+            ctx.fillStyle = highlighted ? colors.primary : colors.edge;
+            ctx.fill();
+          }
+        }
       });
       ctx.globalAlpha = 1;
       const visibleCount = g.visibleNodes.length;
       const showAllLabels = visibleCount <= 140;
+      let labelIds = null;
+      if (!showAllLabels) {
+        // Obsidian fades most labels when zoomed out; keep the highest-degree
+        // nodes labelled and reveal more as the user zooms in.
+        const zoom = g.view.scale;
+        const budget = visibleCount > 800
+          ? (zoom >= 1.4 ? 180 : (zoom >= 0.8 ? 80 : 32))
+          : (zoom >= 1.4 ? 240 : 140);
+        labelIds = new Set(g.visibleNodes.slice().sort(function (a, b) {
+          return degreeOf(b) - degreeOf(a);
+        }).slice(0, budget).map(function (node) { return String(node.id); }));
+      }
       g.visibleNodes.forEach(function (node) {
         const point = g.pos.get(node.id);
         if (!point) return;
@@ -2098,12 +2190,20 @@
         ctx.globalAlpha = dimmed ? 0.22 : 1;
         ctx.beginPath();
         ctx.arc(sx, sy, r, 0, Math.PI * 2);
-        ctx.fillStyle = nodeColor(node);
-        ctx.fill();
-        if (node.kind === 'attachment') {
+        if (node.kind === 'unresolved') {
+          ctx.setLineDash([3, 3]);
           ctx.lineWidth = 1.5;
-          ctx.strokeStyle = colors.bg;
+          ctx.strokeStyle = colors.muted;
           ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          ctx.fillStyle = nodeColor(node);
+          ctx.fill();
+          if (node.kind === 'attachment') {
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = colors.bg;
+            ctx.stroke();
+          }
         }
         const isCurrent = currentPath && String(node.id) === currentPath;
         if (isCurrent) {
@@ -2120,7 +2220,8 @@
           ctx.strokeStyle = colors.text;
           ctx.stroke();
         }
-        const labelWanted = showAllLabels || isCurrent || (hover && String(node.id) === String(hover.id));
+        const labelWanted = showAllLabels || isCurrent || (hover && String(node.id) === String(hover.id))
+          || !!(labelIds && labelIds.has(String(node.id)));
         if (labelWanted && !dimmed) {
           const label = String(node.title || basename(node.path || node.id) || node.id);
           const clipped = label.length > 24 ? label.slice(0, 23) + '…' : label;
@@ -2216,6 +2317,11 @@
 
     function activateGraphNode(node) {
       if (!node) return;
+      if (node.kind === 'unresolved') {
+        const item = node.item || {};
+        handleUnresolvedClick(node.fromPath || item.from || '', item);
+        return;
+      }
       const nodePath = String(node.path || node.id || '');
       if (!nodePath) return;
       if (node.kind === 'attachment') {
@@ -2371,10 +2477,25 @@
 
     function onAttachChange() {
       const cb = $('graph-show-attachments');
-      g.showAttachments = cb ? !!cb.checked : true;
+      g.showAttachments = cb ? !!cb.checked : false;
       applyVisibility();
       updateGraphEmpty();
       updateGraphStats();
+      scheduleDraw();
+    }
+
+    function onUnresolvedChange() {
+      const cb = $('graph-show-unresolved');
+      g.showUnresolved = cb ? !!cb.checked : true;
+      applyVisibility();
+      updateGraphEmpty();
+      updateGraphStats();
+      scheduleDraw();
+    }
+
+    function onArrowChange() {
+      const cb = $('graph-show-arrows');
+      g.showArrows = cb ? !!cb.checked : false;
       scheduleDraw();
     }
 
@@ -2426,6 +2547,10 @@
       if (attach) attach.checked = g.showAttachments;
       const orphans = $('graph-show-orphans');
       if (orphans) orphans.checked = g.showOrphans;
+      const unresolved = $('graph-show-unresolved');
+      if (unresolved) unresolved.checked = g.showUnresolved;
+      const arrows = $('graph-show-arrows');
+      if (arrows) arrows.checked = g.showArrows;
       const local = $('graph-local-mode');
       if (local) {
         const canLocal = !!(currentPath && g.nodeMap.has(currentPath));
@@ -2447,7 +2572,9 @@
       addListener(canvas, 'keydown', onKeyDown);
       addListener($('graph-search'), 'input', onSearchInput);
       addListener($('graph-show-attachments'), 'change', onAttachChange);
+      addListener($('graph-show-unresolved'), 'change', onUnresolvedChange);
       addListener($('graph-show-orphans'), 'change', onOrphanChange);
+      addListener($('graph-show-arrows'), 'change', onArrowChange);
       addListener($('graph-local-mode'), 'change', onLocalChange);
       addListener($('graph-reset'), 'click', onResetClick);
       addListener($('graph-refresh'), 'click', onRefreshClick);
@@ -2550,11 +2677,38 @@
 
     function setData(data) {
       const src = data && data.graph ? data.graph : { nodes: [], edges: [] };
-      const nodes = (Array.isArray(src.nodes) ? src.nodes : []).slice().sort(function (a, b) {
-        return String(a && a.id !== undefined ? a.id : '').localeCompare(String(b && b.id !== undefined ? b.id : ''));
-      });
+      const nodes = (Array.isArray(src.nodes) ? src.nodes : []).slice();
       const edges = (Array.isArray(src.edges) ? src.edges : []).slice().filter(function (edge) {
         return edge && edge.source !== undefined && edge.target !== undefined;
+      });
+      // Obsidian graph with hideUnresolved=false shows unresolved links as ghost nodes.
+      const unresolvedItems = data && Array.isArray(data.unresolved) ? data.unresolved : [];
+      if (unresolvedItems.length) {
+        const noteIds = new Set(nodes.map(function (n) {
+          return String(n && n.id !== undefined ? n.id : ((n && n.path) || ''));
+        }));
+        const ghosts = new Map();
+        const seenGhostEdges = new Set();
+        unresolvedItems.forEach(function (item) {
+          const target = String(item && item.target !== undefined ? item.target : '').trim();
+          const from = String(item && item.from !== undefined ? item.from : '');
+          if (!target || !from || !noteIds.has(from)) return;
+          const gid = 'unresolved:' + target;
+          let gn = ghosts.get(gid);
+          if (!gn) {
+            gn = { id: gid, path: '', title: target, kind: 'unresolved', tags: [], aliases: [], degree: 0, size: 0, fromPath: from, item: item };
+            ghosts.set(gid, gn);
+          }
+          const ek = from + '\u0001' + gid;
+          if (seenGhostEdges.has(ek)) return;
+          seenGhostEdges.add(ek);
+          gn.degree += 1;
+          edges.push({ source: from, target: gid, kind: 'unresolved', embed: false, alias: String(item.alias || ''), heading: String(item.heading || '') });
+        });
+        ghosts.forEach(function (gn) { nodes.push(gn); });
+      }
+      nodes.sort(function (a, b) {
+        return String(a && a.id !== undefined ? a.id : '').localeCompare(String(b && b.id !== undefined ? b.id : ''));
       });
       g.nodes = nodes;
       g.edges = edges;
@@ -2574,7 +2728,8 @@
         if (g.pos.has(id)) return;
         const hash = hashString(id);
         const angle = idx * GOLDEN_ANGLE + ((hash % 1000) / 1000) * 0.6;
-        const radius = 30 + 24 * Math.sqrt(idx + 1) + (hash % 17);
+        const large = nodes.length > 300;
+        const radius = (large ? 40 : 30) + (large ? 34 : 24) * Math.sqrt(idx + 1) + (hash % 17);
         g.pos.set(id, { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius });
       });
       const idsKey = nodes.map(function (node) { return String(node.id !== undefined ? node.id : node.path || ''); }).join('\u0000');
@@ -2617,7 +2772,9 @@
       g.pinned = new Set();
       g.view = { x: 0, y: 0, scale: 1 };
       g.query = '';
-      g.showAttachments = true;
+      g.showAttachments = false;
+      g.showUnresolved = true;
+      g.showArrows = false;
       g.showOrphans = true;
       g.localOnly = false;
       g.hasLayout = false;

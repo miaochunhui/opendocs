@@ -15,8 +15,9 @@
 
 - 服务端（Python 3 stdlib + SQLite）：`opendocs/app.py`，多用户账号/口令+TOTP/设备管理、CSRF/限速/审计、个人文件夹文件与版本/回收站/导出、块级同步、Office 2019 Word 桥接。
 - 存储层：`opendocs/storage.py`（3FS 挂载校验 fail-closed、内容寻址块、原子写、路径隔离）+ `opendocs/store.py`（文件/版本/冲突副本/同步事件）。
-- Web 客户端：`opendocs/web/`（零依赖：登录、文件浏览器、上传/下载/版本/回收站/导出、设备管理、docx 编辑入口；**笔记 / 图谱视图**：Markdown 安全渲染、`[[wikilink]]` 跳转与未解析链接创建、反向链接/出链/标签面板、Canvas 关系图谱（拖拽/缩放/搜索/附件与孤立节点开关/节点点击跳转））。
+- Web 客户端：`opendocs/web/`（零依赖：登录、文件浏览器、上传/下载/版本/回收站/导出、设备管理、docx 编辑入口；**笔记 / 关系图谱视图**：Markdown 安全渲染、`[[wikilink]]` 跳转与未解析链接创建、反向链接/出链/标签面板、Obsidian 风格关系图谱（未解析幽灵节点/箭头/附件与孤立节点开关/搜索/局部 1-hop/缩放淡出标签/节点点击跳转））。
 - 笔记索引：`opendocs/notes.py` + `GET /api/v1/notes/index`（`.md/.markdown` 解析：wikilink、别名、标题/块锚点、嵌入/附件、普通 Markdown 本地链接、frontmatter aliases/tags、未解析链接、backlinks、graph nodes/edges；按 manifest 指纹缓存失效）。
+- **已合入用户提供的 Obsidian 库**：1201 篇 Markdown + 11 个附件（6 png + 5 base），保留子目录；索引 1124 条解析边 / 1120 条反向链接 / 320 条未解析链接；图谱按 Obsidian 口径展示未解析幽灵节点、附件/孤立节点/箭头开关、搜索（含 `tag:`/`path:`）、局部 1-hop、点击节点跳转。
 - 桌面同步 CLI：`client/opendocs_sync.py`（登录、sync、watch、add、export、冲突副本、离线队列/游标、0600 状态）。
 - 全平台壳：`platforms/desktop/`（Electron，复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 zip 已产出并在 6005 Windows 测试用户实测 PASS（登录、新建/编辑 docx 保存、本地↔云双向同步；内置 CPython 3.12.10 embed 运行时）。
 - 生产部署（<server-host>）：`systemd` `opendocs.service` 监听内网 `<server-host>:18110`；用户数据落 **3FS** `<storage-root>`（`fuse.hf3fs`，挂载异常 fail-closed）。
@@ -43,7 +44,7 @@
 5. **Obsidian 式笔记 / Wikilink / 关系图谱**
    - 个人文件夹里的 `.md/.markdown` 直接是笔记；支持 `[[目标|别名]]`、`[[目标#标题]]`、`[[目标#^块]]`、`![[嵌入]]`、相对/根路径与省略 `.md` 扩展、别名匹配、普通 Markdown 本地链接。
    - 点击 wikilink/本地链接跳转目标笔记；未解析链接可确认后创建并打开；`[[附件]]` / 图片嵌入与点击下载。
-   - 反向链接、出链、未解析链接、标签面板；关系图谱 Canvas（节点=笔记/被引用附件，边=链接；拖拽、滚轮缩放、平移、搜索、显示附件/孤立节点、局部 1-hop、点击节点跳转笔记、统计与未解析列表）。
+   - 反向链接、出链、未解析链接、标签面板；关系图谱 Canvas（Obsidian 风格）：节点=笔记/被引用附件/未解析幽灵节点，边=链接；支持拖拽、滚轮缩放、平移、搜索（标题/路径/标签/`tag:`/`path:`）、附件/未解析/孤立节点/箭头开关、局部 1-hop、点击节点跳转笔记或创建未解析目标、缩放感知标签淡出、大数据集空间网格力导向布局与统计/未解析列表；已导入用户提供的 Obsidian 库（1201 篇笔记 / 11 附件，1124 解析边 / 1120 反链 / 320 未解析）。
    - 笔记编辑保存复用文件版本 API（`base_version_id` 冲突保护，保存即生成版本并刷新链接/图谱索引）。
 
 ## 快速开始（本地开发）

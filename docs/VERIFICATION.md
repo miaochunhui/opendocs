@@ -18,7 +18,7 @@ cd platforms/desktop && node --test tests/
 
 node --check opendocs/web/app.js && node --check opendocs/web/notes.js
 python3 opendocs/web/static_check.py
-# OK: web static checks passed (ids=86, js_ids=79, endpoints=21, css=20910 bytes, app.js=40685 bytes, notes.js=95923 bytes)
+# OK: web static checks passed (ids=88, js_ids=81, endpoints=21, css=20910 bytes, app.js=40685 bytes, notes.js=102949 bytes)
 
 # 真实 Chrome headless + CDP 笔记/图谱 UI 检查（临时服务 + 种子笔记；结果见 §5）
 node <local-tmp>/notes_ui_check.mjs --url http://127.0.0.1:18190/ --user uicheck --password-file <local-tmp>/notes-ui-password.txt --out-dir <local-tmp>/notes-ui-evidence
@@ -116,6 +116,31 @@ OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
 
 - 视觉截图：`01-notes-alpha.png`、`02-notes-beta.png`、`03-notes-edited.png`、`04-graph.png`；操作记录 `result.json`。
 - 另修复笔记“新建笔记”主按钮文字与背景同色问题（`.btn-small.primary` 显式使用 `--primary-text`）。
+
+## 5A. Obsidian 库合入与《关系图谱》验证（2026-12-25）
+
+- 源库：用户上传 `obsidian_small.7z`（3,691,799 B，顶层目录 `<vault-root-dir>`）；解包后 1220 个文件（1201 篇 `.md` + 11 附件：6 png + 5 base + `.obsidian/` 8 个配置）。
+- 导入目标：管理员账号个人文件夹根（去掉 `<vault-root-dir>/` 包装层，保留子目录 `塔式工作站采购/`、`PyTorch_CUDA_Triton_TileLang 常见精度问题/`、`game_theory/` 等），通过 HTTPS `PUT /api/v1/files/upload` 全量导入 **1212 个文件**（1201 md + 11 attachments，13,169,143 B，0 失败），保存于 3FS。
+- `.obsidian/` 8 个隐藏配置未导入（OpenDocs 不持久化隐藏目录）；其 `graph.json` 默认口径已采纳：`showAttachments=false`、`showOrphans=true`、`hideUnresolved=false`（显示未解析幽灵节点）、`showArrow=false`。
+- 2 个文件名 UTF-8 超 255 字节（3FS/Linux 单段上限），以可读前缀 + 哈希短名导入，并通过 frontmatter `title` + `aliases` 保留原长标题，原 `[[长标题]]` 链接继续解析（各自 backlinks=1）：
+  - `我有很多个服务需要同时跑，希望不会相互影响，目前我已-a7fd657a.md`
+  - `我的大部分应用都是不需要GPU的，我目前是在IDC租了一个机-f2499f63.md`
+  映射与所有导入路径见 `<evidence-dir>` / `imported-paths.txt`。
+- 图谱索引：`notes=1201`、`attachments=11`、`edges=1124`、`backlinks=1120`、`unresolved=320`（被引用附件 4 个进入 graph.nodes）；冷构建约 2s，命中缓存 0.03–0.12s。
+- 关系图谱 UI 升级（`opendocs/web/notes.js` + `index.html`）：
+  - 顶部视图按钮与画布 aria 改为「关系图谱」。
+  - Obsidian 风格控件：搜索（标题/路径/标签/`tag:`/`path:`）、附件默认关、未解析默认开（由 `unresolved` 合成虚线幽灵节点与边，点击按未解析流程确认创建）、孤立节点默认开、箭头默认关、局部当前笔记 1-hop、重置视图/刷新、统计与未解析链接汇总列表。
+  - 大数据集空间网格斥力布局（>300 节点局部斥力）、初始螺旋铺开、缩放感知标签预算（低缩放仅显示少量高连接度节点标签，放大后增加）、节点/边绘制按视口裁剪。
+  - 未解析幽灵节点虚线空心绘制、边虚线、箭头绘制、点击节点跳转笔记/附件/未解析创建、tooltip 区分笔记/附件/未解析链接。
+- 真实 Chrome headless + CDP 对公网 `https://opendocs.ai4everyone.top/`（管理员账号，读取 `<credential-file>`）验证：
+
+```
+VAULT_GRAPH_UI verdict=PASS checks=11 failed=0 graph_ms=101 out=<evidence-dir>
+```
+
+  覆盖：笔记列表 1201 项加载、图谱统计 `笔记 1201 · 边 1124 · 未解析 320`、画布尺寸、默认控件状态（附件关/未解析开/孤立开/箭头关/按钮=关系图谱）、未解析开关（显示节点 1481→1201）、附件开关、箭头开关、搜索 `00_人的需求`（显示 1 节点）、悬浮 tooltip 并点击跳转 `00_人的需求`（连接 190）成功、无 JS 异常/console error；暖启动笔记列表加载约 1.2s（冷启动首次含服务端索引构建约 8s）。
+- 既有种子库 UI 回归仍 PASS：`OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0`。
+- 证据：`<evidence-dir>`（`summary.json`、`vault-01-notes-list.png`、`vault-02-graph.png`、`vault-03-graph-search.png`、`result.json`、`vault_graph_check.mjs`）。
 
 ## 6. 边界与未完成
 

@@ -42,7 +42,7 @@
         <div class="view-nav" role="group" aria-label="视图切换">
           <button id="btn-view-files" class="btn view-btn active" type="button" aria-pressed="true">文件</button>
           <button id="btn-view-notes" class="btn view-btn" type="button" aria-pressed="false">笔记</button>
-          <button id="btn-view-graph" class="btn view-btn" type="button" aria-pressed="false">图谱</button>
+          <button id="btn-view-graph" class="btn view-btn" type="button" aria-pressed="false">关系图谱</button>
         </div>
         <button id="btn-new-word" class="btn" type="button">新建 Word</button>
         <button id="btn-refresh" class="btn" type="button">刷新</button>
@@ -151,15 +151,17 @@
       <div class="panel graph-panel">
         <div class="graph-toolbar">
           <input id="graph-search" class="graph-search" type="search" placeholder="搜索标题 / 路径 / 标签 (tag:xxx)" aria-label="搜索图谱节点">
-          <label class="check-label"><input id="graph-show-attachments" type="checkbox" checked> 附件</label>
+          <label class="check-label"><input id="graph-show-attachments" type="checkbox"> 附件</label>
+          <label class="check-label"><input id="graph-show-unresolved" type="checkbox" checked> 未解析</label>
           <label class="check-label"><input id="graph-show-orphans" type="checkbox" checked> 孤立节点</label>
+          <label class="check-label"><input id="graph-show-arrows" type="checkbox"> 箭头</label>
           <label class="check-label"><input id="graph-local-mode" type="checkbox"> 局部（当前笔记 1-hop）</label>
           <button id="graph-reset" class="btn btn-small" type="button">重置视图</button>
           <button id="graph-refresh" class="btn btn-small" type="button">刷新</button>
           <span id="graph-stats" class="muted small graph-stats"></span>
         </div>
         <div id="graph-canvas-wrap" class="graph-canvas-wrap">
-          <canvas id="graph-canvas" class="graph-canvas" tabindex="0" aria-label="笔记关系图谱"></canvas>
+          <canvas id="graph-canvas" class="graph-canvas" tabindex="0" aria-label="关系图谱"></canvas>
           <div id="graph-tooltip" class="graph-tooltip hidden"></div>
           <div id="graph-empty" class="graph-empty hidden"></div>
         </div>
