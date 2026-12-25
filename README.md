@@ -1,93 +1,63 @@
-# OpenDocs
+# OpenDocs（开放文档）
 
+> 反锁定、本地优先的文档与同步工具（**规划中**）。
 
+OpenDocs 对标 **Obsidian** 的本地优先与数据自由、**飞书 / 钉钉** 的多端同步与账号体系、**WPS / Office** 的 doc/docx 文档能力。核心承诺是**数据属于用户**：本地保留完整副本，云端只是同步、备份与中转层，格式开放，导出无损，存储可替换。
 
-## Getting started
+**当前状态**：规划 / 设计阶段。本仓目前只有规划文档，尚无产品代码、客户端安装包或线上服务。各项能力实现后以可复现的验证判定行为准，不把“设计完成”当作“已交付”。
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+- 文档站：<https://docs.ai4everyone.top/projects/opensource/software/open-docs.html>
+- GitLab：<https://gitlab.miaochunhui.cn/mch/opendocs>
+- GitHub：<https://github.com/miaochunhui/opendocs>
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+## 目标功能（首批）
 
-## Add your files
+1. **本地打开的文件自动同步到云端个人文件夹**
+   - 监听同步目录；对打开过的文件提供“加入同步”入口（文件关联 / 最近文档 / 右键“同步到云盘”）。
+   - 变更自动增量上传，其他设备自动拉取；忽略 `~$*.docx`、`.tmp`、隐藏文件；适配 Office 临时文件 + 原子重命名保存。
+   - 分块去重、断点续传、重命名/移动不重传；双端离线冲突保留冲突副本与版本历史。
+2. **支持编辑 doc、docx**
+   - 优先复用仓内现成的 **Office 2019 网页版** Word 模块，完成 `.docx` 基础导入/导出与编辑保存。
+   - `.doc` 先转换为 `.docx` 再编辑，原文件保留；始终原样保存用户原始 docx 字节与历史版本。
+   - 复杂 Office 对象（宏、修订、域、SmartArt、复杂版式）不承诺逐对象无损往返；高保真场景保留“本地 Word/WPS 编辑 + 同步”回退路径，并按需评估 OnlyOffice / Collabora。
+3. **多客户端登录与同步**
+   - 桌面、移动与 Web 同一账号登录，设备列表、远程登出、离线编辑联网合并。
+   - 账号体系参考云盘的口令 + TOTP 加固方式与飞书的本地账号/工作区形态；后续补 passkey / 2FA / 可选端到端加密。
+4. **数据自由与可迁移**
+   - 开放格式（Markdown / JSON / SQLite + 原始附件），一键完整导出与导入，包含目录结构、附件与版本历史。
+   - 云端可替换（托管云 / S3 兼容 / WebDAV / 自托管），账号与存储解耦。
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+## 用户数据放在 3FS
 
-```
-cd existing_repo
-git remote add origin https://gitlab.ai4everyone.top/mch/opendocs.git
-git branch -M main
-git push -uf origin main
-```
+- 云端个人文件夹的用户数据（原文件、附件、版本对象、回收站）落在 **3FS**：`<storage-mount>`（<server-host> 上挂载为 `fuse.hf3fs`，source `hf3fs.research3fs`）。
+- 现有云盘（`mch/web` 的 `ops/file-drive/`）已验证该 3FS 挂载的原子落盘路径（临时文件 + `fsync` + `rename`，1 MiB 随机写/fsync/rename/读回 PASS），OpenDocs 复用这一存储与安全模式。
+- 3FS 只是**云端存储层**；每台设备保留完整本地副本，离线可用。客户端不直接依赖挂载 3FS，而是通过同步 API 访问个人文件夹；3FS 掉挂载时写操作 fail-closed，不回落到本地根盘。
 
-## Integrate with your tools
+## 复用现有模块
 
-* [Set up project integrations](https://gitlab.ai4everyone.top/mch/opendocs/-/settings/integrations)
+原则：**不重复造 UI、存储与认证轮子**，在已有模块上补齐 OpenDocs 缺的身份、权限、版本与同步层。详细差异与接入方案见 [docs/module-reuse.md](docs/module-reuse.md)。
 
-## Collaborate with your team
+| 现成模块 | 来源（`mch/web`） | 复用内容 | 需补齐的缺口 |
+| --- | --- | --- | --- |
+| Office 2019 网页版 | `oss-alternatives/apps/office2019/` | Word/Excel/PPT 等零构建前端、文档 CRUD、DOCX/XLSX/PPTX 基础导入导出、PWA 壳 | 无账号/权限、无实时协作、复杂对象不保证往返 |
+| 飞书网页复刻 | `oss-alternatives/apps/feishu/` | 工作区壳与消息/通讯录/云文档/日历/会议视图、本地账号形态、文档块级合并与冲突提示、HTML 清洗 | 无 SSO/MFA/细粒度权限、单进程广播、非 CRDT |
+| 云盘（file-drive） | `ops/file-drive/` | 3FS/NFS/ZFS 存储抽象、原子上传、Range 下载、zip、回收站、TOTP 会话、CSRF、限速、审计、路径 jail | 单账号、仅 Web、无同步协议/版本/冲突副本 |
+| feishu-clone / wechat-clone | `v8/feishu-clone.html`、`v8/wechat-clone.html` | 桌面 IM 交互与“本机只读采集 + 网页展示”参考 | 外置/演示页，仓内无可直接依赖的模块；仅作交互参考 |
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## 文档
 
-## Test and Deploy
+- [docs/requirements.md](docs/requirements.md)：首批功能需求、边界与验收口径。
+- [docs/architecture.md](docs/architecture.md)：本地优先架构、3FS 数据布局、同步/编辑/登录/安全设计。
+- [docs/module-reuse.md](docs/module-reuse.md)：现有模块能力、缺口与接入方案。
 
-Use the built-in continuous integration in GitLab.
+## 迭代方向
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+- **M0**：规划文档与模块复用审计（当前）。
+- **M1**：3FS 个人文件夹服务、多用户认证、同步 API、桌面端目录监听与增量同步。
+- **M2**：接入 Office 2019 Word 模块编辑 docx、doc 转换、版本历史与预览。
+- **M3**：飞书工作区视图接入、移动端/Web 客户端、共享与实时协作。
 
-***
+## 边界
 
-# Editing this README
-
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
-
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- 首批不做 IM / 审批 / 日历等完整组织协同套件，不做自研 docx 排版与公式计算引擎，不做全盘任意文件监听。
+- 独立项目，与 Obsidian、飞书/钉钉、WPS/Microsoft Office 均无关联、无授权；相关名称仅作事实性描述。
