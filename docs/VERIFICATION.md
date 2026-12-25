@@ -103,6 +103,35 @@ OPENDOCS_STATUS verdict=PASS domain=opendocs.ai4everyone.top dns={"ok": true, "i
 - 公网实测：`https://opendocs.ai4everyone.top/`、`/notes.js`、`/app.js`、`/api/v1/health` 均 200；经 HTTPS 登录（web client）返回 3 个 Secure Cookie，带 Cookie 访问 `/api/v1/files` 与 `/api/v1/notes/index` 均 200；内网 HTTP `http://<server-host>:18110/` 登录同样成功但 Cookie 不带 Secure（兼容内网直连）。
 - 发布工具：`deploy/publish_domain.py`（`--status` / `--dns` / `--cert` / `--edge` / `--revert --i-approve`）。
 
+## 4B. Windows 6005 Windows 测试用户落地：NSIS 安装 + 公网默认入口（2026-12-25）
+
+主机 `<windows-host>`（`<windows-host>:3389`，Windows Server 2022 Datacenter 10.0.20348.6019），RDP 用户 `<windows-host>\ime`（session `9` active；凭据只记路径 `<windows-credential-file>`，0600，值不落日志/页面）。
+
+- **Windows 产物（最新源码 HEAD `daf6307` + 桌面默认公网入口改动）**：
+  - NSIS 安装包：`OpenDocs Setup 0.1.0.exe`，130,919,025 B，sha256 `05e5fefce544b513abfd99515886d9b9f5f94fc08c51ff9f204b183e4028ff18`
+  - 便携 zip：`OpenDocs-0.1.0-win.zip`，164,408,304 B，sha256 `70304e4fd2b91043f9d98c974a8fd819c493c060fcece13fe3db19cf39758efc`
+  - 两者均在 Electron x64 中内置 CPython 3.12.10 embed 运行时；未做 Authenticode 签名。构建命令：`ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ npm run dist:win`（Linux 交叉构建；`prepare:win` 复用已有 `vendor/python`）。
+  - `platforms/desktop/main.cjs` 默认服务端由 `http://127.0.0.1:18100` 改为公网 `https://opendocs.ai4everyone.top`（仍支持 `--server` / `OPENDOCS_SERVER` 覆盖）；`npm test` 19 项 PASS。
+- **安装与桌面落地**：
+  - 经 RDP 驱动器重定向 `\\tsclient\share` 将安装包复制到 `C:\Users\<windows-user>\Downloads`；Windows `certutil -hashfile ... SHA256` 回读 `05e5fefc…` 与 Linux 构建一致。
+  - 静默安装 `OpenDocs-Setup-0.1.0.exe /S` 返回 `install_rc=0`；安装到 `C:\Users\<windows-user>\AppData\Local\Programs\opendocs-desktop`（17 文件 / 323,927,354 B，`OpenDocs.exe` 250,922,496 B），创建桌面 `OpenDocs.lnk`、开始菜单 `OpenDocs.lnk` 与 `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall` 卸载项（`DisplayName=OpenDocs 0.1.0`）。
+  - 双击桌面快捷方式（无参数）直接加载公网登录页；以管理员账号登录成功（界面显示「存储正常 / 已登录: 管理员」），文件视图列出 1201 篇 Obsidian 笔记及 3 个目录。
+- **桌面端功能实测**：
+  - 笔记视图加载 1201 条笔记与搜索框右侧排序按钮；关系图谱显示 `笔记 1201 · 边 1124 · 未解析 320 · 显示 1481 节点`（附件关/未解析开/孤立开/箭头关默认，与 Obsidian `graph.json` 一致）。
+  - 新建 Word `win-test.docx` → 打开 Office 2019 Word 模块窗口 → 粘贴 `OpenDocs Windows 6005 test 2026-12-25` → `Ctrl+S` 保存；服务端版本 2 个（4,778→4,811 B，`d300cff7…`），下载当前版本 docx 解析 `word/document.xml` 含该文本。
+  - 同步（`C:\Users\<windows-user>\Documents\OpenDocs`，状态目录 `C:\Users\<windows-user>\AppData\Roaming\OpenDocs\sync`，闭包内置 Python）：
+    - 本地→云：`win-local.txt` 上传到 3FS 云端，API 回读内容 `windows 6005 local to cloud 2026-12-25\r\n`；同步摘要 `uploaded=1 downloaded=384 deleted=0 conflicts=0 cursor=1219`。
+    - 云→本地：通过 API 在云端上传 `from-cloud.txt`，主窗口 `Ctrl+S` 后落到 `C:\Users\<windows-user>\Documents\OpenDocs\from-cloud.txt`，内容 `windows from cloud 2026-12-25`。
+    - 首次全量同步把 1201 笔记 + 11 附件（1212 文件 / 13,169,143 B）拉到本地需数分钟（公网 HTTPS 逐文件拉取）；完成后增量同步可在数秒内完成。验证用 3 个文件随后已删除并清空回收站，本地同步目录恢复 1212 文件，云端 notes 统计仍为 `notes=1201, attachments=11, edges=1124, unresolved=320, backlinks=1120`。
+- 判定行：
+
+```
+WIN6005_OPENDOCS_TEST_RDP verdict=PASS user=<windows-host>\ime session=9 entry=<windows-host>:3389 ts=2026-12-25T22:50:00+08:00
+OPENDOCS_WIN6005_TEST verdict=PASS user=<windows-user> app=0.1.0 installer=NSIS installer_sha256=05e5fefce544b513abfd99515886d9b9f5f94fc08c51ff9f204b183e4028ff18 default_server=https://opendocs.ai4everyone.top login=admin vault=1201 notes_graph=PASS docx_edit=PASS versions=2 sync_upload=PASS sync_download=PASS local_files=1212 cloud_clean=PASS evidence=<evidence-dir>
+```
+
+- 证据目录 `<evidence-dir>`：`summary.json`、`artifacts/`（NSIS exe + zip）、`SHA256SUMS.txt`、`screenshots/`（01 登录桌面、03 桌面 OpenDocs 快捷方式、04 公网登录页、05 mch 登录成功、06 笔记列表、07 关系图谱、09 Word 编辑保存、11 同步后主界面）与 `logs/`（whoami、安装/卸载注册表、certutil 哈希、同步摘要、本地拉取校验、本地文件统计，均不含口令/token）。
+
 ## 5. 笔记 / Wikilink / 关系图谱验证（2026-12-25）
 
 - 服务端 API：`opendocs/tests/test_notes.py` 15 项 + `test_api_e2e.py::test_15` 全过（本机与 <server-host> 均通过）：`/api/v1/notes/index` 鉴权、frontmatter、wikilink 别名/标题/嵌入/附件、普通 Markdown 本地链接、未解析、代码块忽略、backlinks、graph nodes/edges/degree、move 后缓存失效、多用户隔离。
@@ -158,7 +187,7 @@ VAULT_SORT_UI verdict=PASS checks=19 failed=0 out=<evidence-dir>
 ## 6. 边界与未完成
 
 - 公网入口已接入 `https://opendocs.ai4everyone.top/`（DNS → Let's Encrypt → <edge-host> Caddy `:18445` → <server-host> `:18110`）；内网直连 `http://<server-host>:18110` 仅建议内网调试。旧 `.183/.184` 边缘不再承载 Web 入口。
-- Windows：已产出并实测 x64 zip；未构建 NSIS 安装包，未签名；驱动/防火墙未改（仅 RDP 会话内测试）。
+- Windows：已产出 NSIS 安装包与 x64 zip，并在 6005 Windows 测试用户安装实测；未做 Authenticode 签名（SmartScreen/UAC 显示未知发布者）；驱动/防火墙未改（仅 RDP 会话内测试）。
 - Android Capacitor 工程已配置并通过静态检查，未产出 APK / 未真机验证。
 - Linux/macOS OpenDocs 品牌包未产出（Electron 源码壳跨平台，Linux 可用开发模式运行）。
 - `.docx` 编辑复用 Office 2019 网页版的 Word 模块与 LibreOffice 转换，只承诺基础 DOCX 导入导出往返；复杂对象（宏、修订、域、SmartArt、复杂版式）不保证无损，保真度缺口走本地 Word/WPS 编辑 + 同步回退。

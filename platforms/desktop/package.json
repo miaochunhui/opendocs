@@ -12,7 +12,7 @@
     "test": "node --test tests/",
     "prepare:win": "node scripts/prepare-win-runtime.mjs",
     "dist:linux": "electron-builder --linux AppImage zip --config.electronDist=node_modules/electron/dist",
-    "dist:win": "node scripts/prepare-win-runtime.mjs && electron-builder --win nsis zip --config.electronDist=node_modules/electron/dist",
+    "dist:win": "node scripts/prepare-win-runtime.mjs && electron-builder --win nsis zip",
     "dist:mac": "electron-builder --mac zip --config.electronDist=node_modules/electron/dist"
   },
   "devDependencies": {

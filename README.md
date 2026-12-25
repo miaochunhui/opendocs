@@ -19,10 +19,10 @@
 - 笔记索引：`opendocs/notes.py` + `GET /api/v1/notes/index`（`.md/.markdown` 解析：wikilink、别名、标题/块锚点、嵌入/附件、普通 Markdown 本地链接、frontmatter aliases/tags、未解析链接、backlinks、graph nodes/edges；按 manifest 指纹缓存失效）。
 - **已合入用户提供的 Obsidian 库**：1201 篇 Markdown + 11 个附件（6 png + 5 base），保留子目录；索引 1124 条解析边 / 1120 条反向链接 / 320 条未解析链接；图谱按 Obsidian 口径展示未解析幽灵节点、附件/孤立节点/箭头开关、搜索（含 `tag:`/`path:`）、局部 1-hop、点击节点跳转。
 - 桌面同步 CLI：`client/opendocs_sync.py`（登录、sync、watch、add、export、冲突副本、离线队列/游标、0600 状态）。
-- 全平台壳：`platforms/desktop/`（Electron，复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 zip 已产出并在 6005 Windows 测试用户实测 PASS（登录、新建/编辑 docx 保存、本地↔云双向同步；内置 CPython 3.12.10 embed 运行时）。
+- 全平台壳：`platforms/desktop/`（Electron，默认连接公网 `https://opendocs.ai4everyone.top`，可用 `--server`/`OPENDOCS_SERVER` 覆盖；复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 已产出 **NSIS 安装包**（`OpenDocs Setup 0.1.0.exe`，130,919,025 B，sha256 `05e5fefc…`）与 zip（164,408,304 B，sha256 `70304e4f…`），内置 CPython 3.12.10 embed 运行时；2026-12-25 在 6005 Windows 测试用户桌面安装并实测 PASS（桌面快捷方式启动→登录管理员账号→Obsidian 库 1201 笔记/图谱→新建并编辑 docx 保存版本 2→本地↔云双向同步；证据 `<evidence-dir>`）。
 - 生产部署（<server-host>）：`systemd` `opendocs.service` 监听内网 `<server-host>:18110`；用户数据落 **3FS** `<storage-root>`（`fuse.hf3fs`，挂载异常 fail-closed）。
 - 公网入口：**<https://opendocs.ai4everyone.top/>**（DNS A `<public-edge-ip>` → FRP docs443 → <edge-host> Caddy `:18445` SNI → <server-host> `:18110`；Let's Encrypt 证书 `opendocs.ai4everyone.top`；`--trust-forwarded-proto` 使 HTTPS 请求下发 Secure Cookie，内网 HTTP 直连仍可登录）。
-- 文档站：OpenDocs 页面 v3；remote-login 页 v29 登记 6005 Windows 测试用户与 Windows 实测（证据 `<evidence-dir>`）。验证证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+- 文档站：OpenDocs 页面 v9、开源软件索引 v13；remote-login 页 v31 登记 6005 Windows 测试用户安装 OpenDocs Windows 与实测（先前 Windows 测试用户记录保留于更早版本；证据 `<evidence-dir>`、`<evidence-dir>`）。验证证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 
 ## 首批功能
 
@@ -87,7 +87,7 @@ sudo python3 deploy/smoke_prod.py                # 真实 3FS 落盘 + 上传/�
 - 部署检查：`sudo python3 deploy/install.py --check`。
 - 公网入口：**<https://opendocs.ai4everyone.top/>**（已上线；证书有效期至 2027-03-25，acme.sh 自动续期 + 部署钩子）。当前现役公网边缘为 `<edge-host>`（`<edge-host>`，`<edge-service>`）；旧 `.183/.184` 边缘已不再承载 Web 入口。
 - 域名发布工具：`python3 deploy/publish_domain.py --status`；分步执行 `--dns --apply` → `--cert --apply` → `--edge --apply`；回滚边缘块 `--revert --i-approve`（保留 DNS/证书）。内网直连 `http://<server-host>:18110` 仍可用（非 Secure Cookie）；HTTPS 经边缘下发 Secure Cookie。
-- Windows 包：`cd platforms/desktop && npm run prepare:win && electron-builder --win zip ...`（构建缓存与 `vendor/python` 不进 Git）；产物已在 6005 测试账号 实测。
+- Windows 包：`cd platforms/desktop && npm run dist:win`（产出 NSIS 安装包 + zip；构建缓存与 `vendor/python` 不进 Git；跨平台构建可用 `ELECTRON_MIRROR`/`ELECTRON_BUILDER_BINARIES_MIRROR` 镜像）；产物已在 6005 Windows 测试用户安装实测。
 
 ## 复用现有模块
 
@@ -125,5 +125,5 @@ docs/                需求、架构、模块复用、实现规范、验证记�
 
 - 首批不做完整 IM/审批/日历等组织协同套件、不做自研 docx 排版引擎、不做全盘任意文件监听。
 - 端到端加密、移动端后台同步、企业 SSO/字段级权限、实时 CRDT 协作不在本批范围。
-- Windows 安装包未签名/未做 NSIS；Android 未产出 APK / 未真机验证；Linux/macOS OpenDocs 品牌包未产出。
+- Windows NSIS 安装包与 zip 已产出但未做 Authenticode 签名（SmartScreen/UAC 显示未知发布者）；Android 未产出 APK / 未真机验证；Linux/macOS OpenDocs 品牌包未产出。
 - 独立项目，与 Obsidian、飞书/钉钉、WPS/Microsoft Office 均无关联、无授权；相关名称仅作事实性描述。复用的 `mch/obsidian` 代码为 MIT 许可，归属说明见 `platforms/` 与 `docs/module-reuse.md`。

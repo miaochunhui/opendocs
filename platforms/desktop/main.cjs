@@ -2,7 +2,7 @@
 
 // OpenDocs Desktop Electron 壳（Linux / Windows / macOS）
 // 源自 Obsidian Web 的 MIT 桌面壳实现（见 LICENSE），按 OpenDocs 约定改造：
-// - 默认加载 OPENDOCS_SERVER（http://127.0.0.1:18100），本地保留静态服务与安全文件抽象；
+// - 默认加载公网 OpenDocs（https://opendocs.ai4everyone.top），可用 OPENDOCS_SERVER 或 --server 覆盖本地服务；本地保留静态服务与安全文件抽象；
 // - 菜单选择同步文件夹，并通过 client/opendocs_sync.py 触发 sync / watch；
 // - 仅依赖 Node 内置模块；Electron API 只在 Electron 运行时加载，
 //   这样 node:test 可以直接 require 本文件测试纯逻辑与静态服务器。
@@ -14,7 +14,7 @@ const { spawn } = require('node:child_process');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
-const DEFAULT_SERVER_URL = 'http://127.0.0.1:18100';
+const DEFAULT_SERVER_URL = 'https://opendocs.ai4everyone.top';
 const DEFAULT_SYNC_FOLDER_NAME = 'OpenDocs';
 
 const MIME_TYPES = {

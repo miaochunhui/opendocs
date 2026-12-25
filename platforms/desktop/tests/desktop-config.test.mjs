@@ -20,8 +20,8 @@ const {
 } = require('../main.cjs');
 
 test('默认服务器与 OPENDOCS_SERVER / --server 解析', () => {
-  assert.equal(DEFAULT_SERVER_URL, 'http://127.0.0.1:18100');
-  assert.equal(resolveServerUrl([], {}), 'http://127.0.0.1:18100');
+  assert.equal(DEFAULT_SERVER_URL, 'https://opendocs.ai4everyone.top');
+  assert.equal(resolveServerUrl([], {}), 'https://opendocs.ai4everyone.top');
   assert.equal(resolveServerUrl([], { OPENDOCS_SERVER: 'https://docs.example.com/' }), 'https://docs.example.com');
   assert.equal(resolveServerUrl(['--server', 'http://<server-host>:18110'], { OPENDOCS_SERVER: 'https://ignored.example' }), 'http://<server-host>:18110');
   assert.equal(resolveServerUrl(['--server=http://127.0.0.1:18101/'], {}), 'http://127.0.0.1:18101');

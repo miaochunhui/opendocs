@@ -2,7 +2,7 @@
 
 本目录是 OpenDocs 的 Electron 桌面壳。界面由 OpenDocs 服务端（`opendocs/app.py`）提供，桌面壳负责：
 
-- 加载 `OPENDOCS_SERVER`（默认 `http://127.0.0.1:18100`）；
+- 加载 `OPENDOCS_SERVER`（默认公网 `https://opendocs.ai4everyone.top`；本地开发用 `--server http://127.0.0.1:18100` 或 `OPENDOCS_SERVER` 覆盖）；
 - 菜单选择本地同步文件夹，并通过 `client/opendocs_sync.py` 触发 `sync` / `watch`；
 - 保留安全的 `vault-fs.mjs` 文件抽象与本地静态资源服务（供离线检查/兜底，不代理 API）。
 
@@ -48,7 +48,8 @@ platforms/desktop/
 
 ```bash
 cd platforms/desktop
-npm start                                              # 默认加载 http://127.0.0.1:18100
+npm start                                              # 默认加载 https://opendocs.ai4everyone.top
+OPENDOCS_SERVER=http://127.0.0.1:18100 npm start       # 本地开发服务端
 OPENDOCS_SERVER=http://<server-host>:18110 npm start    # 指定服务端
 npm start -- --server http://127.0.0.1:18110          # CLI 覆盖服务端
 npm start -- --sync-root /path/to/sync                 # 指定同步文件夹
@@ -89,11 +90,22 @@ base64/UTF-8 校验、mkdir/rename/remove/rmdir 语义；静态服务器首页/M
 
 ```bash
 npm run dist:linux   # Linux：AppImage + dir
-npm run dist:win     # Windows：NSIS + portable
+npm run dist:win     # Windows x64：NSIS 安装包 + zip（跨平台构建时如 GitHub 慢可加镜像）
 npm run dist:mac     # macOS：dmg + zip
 ```
+
+- Linux 上交叉构建 Windows 可用镜像（不要传 Linux 的 `--config.electronDist`）：
+  ```bash
+  ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ \
+  ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-binaries/ \
+  npm run dist:win
+  ```
+- `npm run prepare:win` 会复用已存在的 `vendor/python`（`--force` 或 `OPENDOCS_FORCE_PREPARE_WIN=1` 强制重下）；
+  可用 `OPENDOCS_PYTHON_EMBED_URL` 指向可达的 embeddable 运行时镜像。
 
 - `build.files` 包含 `main.cjs` / `preload.cjs` / `vault-fs.mjs` / `package.json`；
   `build.extraResources` 复制 `opendocs/web` → `resources/web`，`client/opendocs_sync.py` → `resources/client/`，
   以及 `opendocs/__init__.py`、`opendocs/common.py` → `resources/opendocs/`，供打包后加载与调用同步 CLI。
-- 构建产物输出到 `<local-build-dir>`，不进 Git。
+- 构建产物输出到 `<local-build-dir>`（`OpenDocs Setup 0.1.0.exe` 与
+  `OpenDocs-0.1.0-win.zip`），不进 Git；发布/验收时复制到证据目录并记录大小与 SHA-256。
+- 2026-12-25 在 Windows 6005 Windows 测试用户安装 NSIS 安装包并实测 PASS（详见仓内 `docs/VERIFICATION.md`）。

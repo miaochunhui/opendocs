@@ -22,6 +22,17 @@ function run(cmd, args) {
   if (r.status !== 0) throw new Error(`${cmd} exited with ${r.status}`);
 }
 
+// 已有完整运行时可直接复用（跨网络下载可能很慢）；--force 或 OPENDOCS_FORCE_PREPARE_WIN=1 强制重下。
+const force = process.argv.includes("--force") || process.env.OPENDOCS_FORCE_PREPARE_WIN === "1";
+const existingExe = join(outDir, "python.exe");
+const existingStdlib = join(outDir, "python312.zip");
+if (!force && existsSync(existingExe) && existsSync(existingStdlib)
+  && statSync(existingExe).size > 50_000 && statSync(existingStdlib).size > 1_000_000) {
+  const size = statSync(existingExe).size;
+  console.log(`[prepare-win-runtime] REUSE version=${version} out=${outDir} python.exe=${size}B`);
+  process.exit(0);
+}
+
 mkdirSync(cacheDir, { recursive: true });
 if (!existsSync(zipPath) || statSync(zipPath).size < 1_000_000) {
   console.log(`[prepare-win-runtime] downloading ${url}`);
