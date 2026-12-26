@@ -24,6 +24,7 @@ python3 -m opendocs.app \
   `OPENDOCS_DATA_ROOT`、`OPENDOCS_STORAGE_ROOT`、`OPENDOCS_HOST`、`OPENDOCS_PORT`、
   `OPENDOCS_MOUNT_ROOT`、`OPENDOCS_REQUIRE_MOUNT`、`OPENDOCS_EXPECT_FSTYPE`、`OPENDOCS_EXPECT_SOURCE`、
   `OPENDOCS_TRUST_FORWARDED_PROTO`；`deploy/opendocs.service` 是模板，由安装脚本渲染。
+  `--apply` 必须显式设置 `OPENDOCS_HOST` 与 `OPENDOCS_STORAGE_ROOT`，未设置会 fail-closed 拒绝覆盖现有部署。
 - 数据根 `OPENDOCS_STORAGE_ROOT` 可落在专用挂载（如 `fuse.hf3fs`）上；配置了挂载校验时，挂载异常返回 503 且不回落到根盘。
 - 服务状态目录默认 `/var/lib/opendocs`（SQLite 元数据库与管理员口令文件，0600 root）。
 - 公网域名发布由 `deploy/publish_domain.py` 负责（环境变量配置：`OPENDOCS_DOMAIN`、`OPENDOCS_BACKEND`、

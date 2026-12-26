@@ -176,6 +176,9 @@ def apply() -> int:
     if os.geteuid() != 0:
         log("FAIL must run as root")
         return 1
+    if not os.environ.get("OPENDOCS_HOST") or not os.environ.get("OPENDOCS_STORAGE_ROOT"):
+        log("FAIL set OPENDOCS_HOST and OPENDOCS_STORAGE_ROOT (see deploy/opendocs.env.example) before --apply")
+        return 1
     mount_ok, mount = _mount_ok()
     if not mount_ok:
         log(f"FAIL mount invalid: {mount}")
