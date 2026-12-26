@@ -57,7 +57,7 @@ export class Hub {
               <div class="hub-card-head"><h2>模板</h2><span class="muted" style="font-size:10.5px">从现成的版式开始</span></div>
               <div class="tpl-cards" id="hub-templates"></div>
             </div>
-            <div class="hub-note">${icon('info', 16)}<div><b>关于这个版本：</b>这是 Office 2019 的独立网页复刻，与 Microsoft 无关联，不包含 Microsoft 的代码、素材或图标。没有 Microsoft 账户登录；文档只写入本机 <server-host> 的数据目录。生产与开发入口使用各自独立的数据。</div></div>
+            <div class="hub-note">${icon('info', 16)}<div><b>关于这个版本：</b>这是 Office 2019 的独立网页复刻，与 Microsoft 无关联，不包含 Microsoft 的代码、素材或图标。没有 Microsoft 账户登录；文档只写入本机的数据目录。生产与开发入口使用各自独立的数据。</div></div>
           </div>
         </div>
         <div class="hub-foot"><span>Office 2019 网页版 · 版本 ${esc(this.config.version || '2019.1.0')} · 构建 ${esc(this.config.build || 'local')}</span><span>保留所有权利 · <a href="https://docs.ai4everyone.top/projects/infra/" target="_blank" rel="noopener">infra 文档</a></span></div>

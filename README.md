@@ -19,10 +19,10 @@
 - 笔记索引：`opendocs/notes.py` + `GET /api/v1/notes/index`（`.md/.markdown` 解析：wikilink、别名、标题/块锚点、嵌入/附件、普通 Markdown 本地链接、frontmatter aliases/tags、未解析链接、backlinks、graph nodes/edges；按 manifest 指纹缓存失效）。
 - **已合入用户提供的 Obsidian 库**：1201 篇 Markdown + 11 个附件（6 png + 5 base），保留子目录；索引 1124 条解析边 / 1120 条反向链接 / 320 条未解析链接；图谱按 Obsidian 口径展示未解析幽灵节点、附件/孤立节点/箭头开关、搜索（含 `tag:`/`path:`）、局部 1-hop、点击节点跳转。
 - 桌面同步 CLI：`client/opendocs_sync.py`（登录、sync、watch、add、export、冲突副本、离线队列/游标、0600 状态）。
-- 全平台壳：`platforms/desktop/`（Electron，默认连接公网 `https://opendocs.ai4everyone.top`，可用 `--server`/`OPENDOCS_SERVER` 覆盖；复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 已产出 **NSIS 安装包**（`OpenDocs Setup 0.1.0.exe`，130,919,025 B，sha256 `05e5fefc…`）与 zip（164,408,304 B，sha256 `70304e4f…`），内置 CPython 3.12.10 embed 运行时；2026-12-25 在 6005 Windows 测试用户桌面安装并实测 PASS（桌面快捷方式启动→登录管理员账号→Obsidian 库 1201 笔记/图谱→新建并编辑 docx 保存版本 2→本地↔云双向同步；证据 `<evidence-dir>`）。
+- 全平台壳：`platforms/desktop/`（Electron，默认连接公网 `https://opendocs.ai4everyone.top`，可用 `--server`/`OPENDOCS_SERVER` 覆盖；复用 Obsidian 全平台复刻壳与 vault-fs 安全原语）+ `platforms/android/`（Capacitor，复用其工程与构建链）。Windows x64 已产出 **NSIS 安装包**（`OpenDocs Setup 0.1.0.exe`，130,919,025 B，sha256 `05e5fefc…`）与 zip（164,408,304 B，sha256 `70304e4f…`），内置 CPython 3.12.10 embed 运行时；2026-12-25 在 6005 测试机桌面安装并实测 PASS（桌面快捷方式启动→登录管理员账号→Obsidian 库 1201 笔记/图谱→新建并编辑 docx 保存版本 2→本地↔云双向同步；证据 `<evidence-dir>/windows-test/`）。
 - 生产部署（<server-host>）：`systemd` `opendocs.service` 监听内网 `<server-host>:18110`；用户数据落 **3FS** `<storage-root>`（`fuse.hf3fs`，挂载异常 fail-closed）。
-- 公网入口：**<https://opendocs.ai4everyone.top/>**（DNS A `<public-edge-ip>` → FRP docs443 → <edge-host> Caddy `:18445` SNI → <server-host> `:18110`；Let's Encrypt 证书 `opendocs.ai4everyone.top`；`--trust-forwarded-proto` 使 HTTPS 请求下发 Secure Cookie，内网 HTTP 直连仍可登录）。
-- 文档站：OpenDocs 页面 v9、开源软件索引 v13；remote-login 页 v31 登记 6005 Windows 测试用户安装 OpenDocs Windows 与实测（先前 Windows 测试用户记录保留于更早版本；证据 `<evidence-dir>`、`<evidence-dir>`）。验证证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
+- 公网入口：**<https://opendocs.ai4everyone.top/>**（DNS A `<public-edge-ip>` → 边缘 Caddy `:18445` SNI → 后端 `<server-host>:18110`；Let's Encrypt 证书 `opendocs.ai4everyone.top`；`--trust-forwarded-proto` 使 HTTPS 请求下发 Secure Cookie，内网 HTTP 直连仍可登录）。
+- 文档站：OpenDocs 页面 v10、开源软件索引 v14；remote-login 页 v31 登记 6005 Windows 测试用户安装 OpenDocs Windows 与实测（先前的测试账号记录保留于更早版本；证据 `<evidence-dir>/windows-test/`、`<evidence-dir>/windows-test-legacy/`）。验证证据见 [docs/VERIFICATION.md](docs/VERIFICATION.md)。
 
 ## 首批功能
 
@@ -77,7 +77,8 @@ python3 client/opendocs_sync.py export --out ~/opendocs-export.zip
 
 ```bash
 # 在 <server-host> 以 root 运行（或把仓库 rsync 到本机后 sudo 执行）
-sudo python3 deploy/install.py --apply
+# 先按部署环境设置 OPENDOCS_HOST / OPENDOCS_STORAGE_ROOT / OPENDOCS_MOUNT_ROOT 等（见 deploy/opendocs.env.example）
+sudo -E python3 deploy/install.py --apply
 sudo python3 deploy/bootstrap_admin.py --apply   # 随机口令仅写 <state-dir>/admin-password (0600 root)
 sudo python3 deploy/smoke_prod.py                # 真实 3FS 落盘 + 上传/下载/Range/导出 + docx 编辑/版本
 ```
@@ -85,7 +86,7 @@ sudo python3 deploy/smoke_prod.py                # 真实 3FS 落盘 + 上传/�
 - 服务单元：`deploy/opendocs.service`（`ProtectSystem=strict`、`ReadWritePaths=/var/lib/opendocs <storage-root>`，`--require-mount --expect-fstype fuse.hf3fs --expect-source hf3fs.research3fs`）。
 - 数据根：`<storage-root>`；状态库 `<state-dir>/opendocs.sqlite3`。
 - 部署检查：`sudo python3 deploy/install.py --check`。
-- 公网入口：**<https://opendocs.ai4everyone.top/>**（已上线；证书有效期至 2027-03-25，acme.sh 自动续期 + 部署钩子）。当前现役公网边缘为 `<edge-host>`（`<edge-host>`，`<edge-service>`）；旧 `.183/.184` 边缘已不再承载 Web 入口。
+- 公网入口：**<https://opendocs.ai4everyone.top/>**（已上线；证书有效期至 2027-03-25，acme.sh 自动续期 + 部署钩子）。公网边缘与后端地址请按部署环境配置。
 - 域名发布工具：`python3 deploy/publish_domain.py --status`；分步执行 `--dns --apply` → `--cert --apply` → `--edge --apply`；回滚边缘块 `--revert --i-approve`（保留 DNS/证书）。内网直连 `http://<server-host>:18110` 仍可用（非 Secure Cookie）；HTTPS 经边缘下发 Secure Cookie。
 - Windows 包：`cd platforms/desktop && npm run dist:win`（产出 NSIS 安装包 + zip；构建缓存与 `vendor/python` 不进 Git；跨平台构建可用 `ELECTRON_MIRROR`/`ELECTRON_BUILDER_BINARIES_MIRROR` 镜像）；产物已在 6005 Windows 测试用户安装实测。
 

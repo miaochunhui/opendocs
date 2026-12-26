@@ -1,6 +1,6 @@
 # OpenDocs 部署与运行
 
-## 本地开发（<dev-host> 等无 3FS 写权限环境）
+## 本地开发（无专用存储挂载环境）
 
 ```bash
 cd /path/to/opendocs
@@ -16,13 +16,22 @@ python3 -m opendocs.app \
 `.docx/.doc` 编辑依赖 LibreOffice（`soffice`）。本机没有 `soffice` 时：
 - 其它功能（同步、文件、导出、登录）正常；
 - 文档编辑接口返回 `503 conversion_unavailable`；
-- 可在 <server-host>（`/usr/bin/soffice` 已装）上运行完整验证，或安装 LibreOffice 后用 `--soffice /usr/bin/soffice`（或 `OPEN_DOCS_SOFFICE`）指定。
+- 可在装有 LibreOffice 的主机上运行完整验证，或安装 LibreOffice 后用 `--soffice /usr/bin/soffice`（或 `OPEN_DOCS_SOFFICE`）指定。
 
-## 生产（<server-host> + 3FS）
+## 生产/自托管部署
 
-- 用户数据根：`<storage-root>`（`fuse.hf3fs`，source `hf3fs.research3fs`）；启动参数 `--require-mount --expect-fstype fuse.hf3fs --expect-source hf3fs.research3fs`，挂载异常时写操作返回 503，不回落到根盘。
-- 服务状态：`/var/lib/opendocs`（SQLite 元数据库）。
-- 模板 unit：`deploy/opendocs.service`（监听内网 `<server-host>:18110`，TLS/Cookie Secure 由边缘 Caddy 终结并透传）。
+- 部署脚本 `deploy/install.py` 读取 `OPENDOCS_*` 环境变量（参考 `deploy/opendocs.env.example`）：
+  `OPENDOCS_DATA_ROOT`、`OPENDOCS_STORAGE_ROOT`、`OPENDOCS_HOST`、`OPENDOCS_PORT`、
+  `OPENDOCS_MOUNT_ROOT`、`OPENDOCS_REQUIRE_MOUNT`、`OPENDOCS_EXPECT_FSTYPE`、`OPENDOCS_EXPECT_SOURCE`、
+  `OPENDOCS_TRUST_FORWARDED_PROTO`；`deploy/opendocs.service` 是模板，由安装脚本渲染。
+- 数据根 `OPENDOCS_STORAGE_ROOT` 可落在专用挂载（如 `fuse.hf3fs`）上；配置了挂载校验时，挂载异常返回 503 且不回落到根盘。
+- 服务状态目录默认 `/var/lib/opendocs`（SQLite 元数据库与管理员口令文件，0600 root）。
+- 公网域名发布由 `deploy/publish_domain.py` 负责（环境变量配置：`OPENDOCS_DOMAIN`、`OPENDOCS_BACKEND`、
+  `OPENDOCS_EDGES`、`OPENDOCS_CADDYFILE`、`OPENDOCS_TLS_DIR`、`OPENDOCS_ACME`、`OPENDOCS_DEPLOY_SCRIPT` 等）；
+  顺序固定 `--dns --apply` → `--cert --apply` → `--edge --apply`；只读状态 `--status`；
+  移除边缘受管块 `--revert --i-approve`（DNS/证书保留）。
+  - 受管 Caddy 块 marker `# BEGIN opendocs-edge-controller v1`，写前 validate、备份、重启后探测本域与可选 canary，失败自动回滚。
+  - `OPENDOCS_TRUST_FORWARDED_PROTO=1` 让经反向代理的 HTTPS 请求（`X-Forwarded-Proto: https`）下发 Secure Cookie。
 - 初始化账号（口令不落盘、不进 argv；用 `--password-stdin` 或交互输入）：
 
 ```bash
@@ -32,11 +41,7 @@ python3 -m opendocs.admin --db <state-dir>/opendocs.sqlite3 \
   setup-totp --username admin   # 输出 secret + otpauth URI，登录后用 code 启用
 ```
 
-- 公网域名：`https://opendocs.ai4everyone.top/` 已接入（DNS A `<public-edge-ip>` → FRP docs443 → <edge-host> Caddy `:18445` → <server-host> `:18110`；现役边缘 `<edge-service>`；证书 `<edge-tls-dir>/opendocs.crt|key`）。
-  - 发布工具：`deploy/publish_domain.py`；顺序固定 `--dns --apply` → `--cert --apply` → `--edge --apply`；只读状态 `--status`；移除边缘受管块 `--revert --i-approve`（DNS/证书保留）。
-  - 受管 Caddy 块 marker `# BEGIN opendocs-edge-controller v1`，写前 validate、备份 `<caddy-config>.bak-opendocs-*`、重启后探测本域与 `file.ai4everyone.top` canary，失败自动回滚。
-  - unit 的 `--trust-forwarded-proto` 让经 Caddy 的 HTTPS 请求（`X-Forwarded-Proto: https`）下发 Secure Cookie；内网 HTTP 直连不下发 Secure。
-- 备份：`<state-dir>/opendocs.sqlite3` 可备份；用户数据块在 3FS，导出用 `/api/v1/export` 可完整打包。
+- 备份：SQLite 元数据库可备份；用户数据可用 `/api/v1/export` 完整打包。
 
 ## 多端同步客户端
 

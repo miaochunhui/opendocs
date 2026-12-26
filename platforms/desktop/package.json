@@ -24,7 +24,7 @@
     "productName": "OpenDocs",
     "copyright": "OpenDocs (desktop shell derived from Obsidian Web, MIT)",
     "directories": {
-      "output": "<local-build-dir>",
+      "output": "/tmp/opendocs-desktop-dist",
       "buildResources": "build"
     },
     "files": [

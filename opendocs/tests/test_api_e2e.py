@@ -390,7 +390,7 @@ class ApiE2ETest(unittest.TestCase):
         self.assertIn(b"OpenDocs", html)
 
     @unittest.skipUnless(shutil.which("soffice") or os.environ.get("OPEN_DOCS_SOFFICE"),
-                         "LibreOffice/soffice not installed; run this test on <server-host>")
+                         "LibreOffice/soffice not installed; run this test on a host with LibreOffice")
     def test_08_docx_open_new_edit_real_conversion(self):
         s = self.login("alice", "doc-device")
         tok = s["access_token"]
@@ -616,7 +616,7 @@ class ApiE2ETest(unittest.TestCase):
         self.assertEqual(status, 200, ok)
 
     @unittest.skipUnless(shutil.which("soffice") or os.environ.get("OPEN_DOCS_SOFFICE"),
-                         "LibreOffice/soffice not installed; run this test on <server-host>")
+                         "LibreOffice/soffice not installed; run this test on a host with LibreOffice")
     def test_14_office_linked_file_move_and_trash(self):
         s = self.login("alice", "link-device")
         tok = s["access_token"]

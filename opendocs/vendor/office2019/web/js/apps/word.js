@@ -38,7 +38,7 @@ const WELCOME_BODY = `<h1>欢迎使用 Office 2019 网页版</h1>
 <tr><td>PowerPoint</td><td>幻灯片、形状、文本与放映</td><td>服务端 JSON</td></tr></tbody></table>
 <h2>键盘快捷键</h2>
 <p>Ctrl+S 保存 · Ctrl+B 加粗 · Ctrl+I 斜体 · Ctrl+U 下划线 · Ctrl+F 查找 · Ctrl+H 替换 · Ctrl+Enter 分页符 · Ctrl+P 打印。</p>
-<blockquote>提示：这个网页不会把你的文档上传到 Microsoft 365；所有内容只写入本机 <server-host> 上的数据目录。</blockquote>`;
+<blockquote>提示：这个网页不会把你的文档上传到 Microsoft 365；所有内容只写入本机的数据目录。</blockquote>`;
 
 const RESUME_BODY = `<h1 style="font-size:24pt;color:#1f3864;margin-bottom:2pt">张 明</h1>
 <p style="color:#595959;margin-bottom:14pt">产品工程师 · 北京 · zhangming@example.com · 138-0000-0000</p>

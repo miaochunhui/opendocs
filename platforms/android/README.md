@@ -15,7 +15,7 @@
   - 未设置：默认本地资产模式（`www/` 打包进 APK，`https://localhost` 加载；OpenDocs API 依赖服务端，纯本地壳无后端）。
   - 设置 `OPENDOCS_SERVER=http://<host>:18100`（或 `https://...`）：Capacitor `server.url` 直接加载远程
     OpenDocs 入口，并自动设置 `server.cleartext=true`（仅 http）与 `server.allowNavigation=[hostname]`。
-  - 也支持 `npm run sync -- --server http://<server-host>:18100`（写入本次子进程的 `OPENDOCS_SERVER`）。
+  - 也支持 `npm run sync -- --server http://192.0.2.30:18100`（写入本次子进程的 `OPENDOCS_SERVER`）。
 - 依赖版本固定为 `@capacitor/core` / `@capacitor/cli` / `@capacitor/android` **9.2.1**（见 `package.json`）。
 - 不引入额外原生插件；本地存储/界面由 OpenDocs Web 与浏览器同源能力提供。
 - 排除构建产物与本地依赖（见 `.gitignore`）：`node_modules/`、`www/`、`android/build/`、
@@ -27,7 +27,7 @@
 - `AndroidManifest.xml` 声明 `<uses-permission android:name="android.permission.INTERNET" />`，用于访问
   `OPENDOCS_SERVER`（局域网开发服务端或 HTTPS 远程服务）；不申请存储/定位等权限。
 - `AndroidManifest.xml` 的 `<application android:usesCleartextTraffic="true">` 仅用于局域网明文 HTTP
-  开发调试（Android 9+ 默认禁止 cleartext，例如 `OPENDOCS_SERVER=http://<server-host>:18100`）。
+  开发调试（Android 9+ 默认禁止 cleartext，例如 `OPENDOCS_SERVER=http://192.0.2.30:18100`）。
   生产环境应使用 HTTPS（反向代理终结 TLS），并移除该属性或改用仅限定域名的
   `networkSecurityConfig`。`capacitor.config.js` 只在 `OPENDOCS_SERVER` 为 `http://` 时设置
   `server.cleartext=true`。
@@ -38,7 +38,7 @@
 cd platforms/android
 npm install
 npm run sync                                              # 默认本地资产模式
-OPENDOCS_SERVER=http://<server-host>:18100 npm run sync    # 远程入口模式（写入 Capacitor server.url）
+OPENDOCS_SERVER=http://192.0.2.30:18100 npm run sync    # 远程入口模式（写入 Capacitor server.url）
 npm run sync -- --no-sync                                 # 只做 opendocs/web -> www 静态复制与配置校验
 npm run check                                             # 配置/Manifest/工程静态自检（无需 node_modules）
 ```

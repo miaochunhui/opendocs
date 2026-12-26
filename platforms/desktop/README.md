@@ -50,7 +50,7 @@ platforms/desktop/
 cd platforms/desktop
 npm start                                              # 默认加载 https://opendocs.ai4everyone.top
 OPENDOCS_SERVER=http://127.0.0.1:18100 npm start       # 本地开发服务端
-OPENDOCS_SERVER=http://<server-host>:18110 npm start    # 指定服务端
+OPENDOCS_SERVER=http://192.0.2.30:18110 npm start    # 指定服务端
 npm start -- --server http://127.0.0.1:18110          # CLI 覆盖服务端
 npm start -- --sync-root /path/to/sync                 # 指定同步文件夹
 OPENDOCS_SYNC_ROOT=/path/to/sync npm start

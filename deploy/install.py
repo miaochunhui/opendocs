@@ -5,12 +5,12 @@ Usage:
   sudo python3 deploy/install.py --check
   sudo python3 deploy/install.py --apply
 
-Writes only:
-  /opt/opendocs/app/                 (code copy, no secrets)
-  /var/lib/opendocs/                 (server state dir, 0700)
-  <storage-root>/         (3FS user data root, validated mount)
-  /etc/systemd/system/opendocs.service
-  /var/backups/opendocs/<stamp>/     (backup of previous code/unit, optional)
+Writes only (paths configurable via OPENDOCS_* environment variables):
+  APP_DIR/                 (code copy, no secrets)
+  DATA_ROOT/               (server state dir, 0700)
+  STORAGE_ROOT/            (user data root; optional mount validation)
+  UNIT_PATH                (generated systemd unit)
+  BACKUP_ROOT/<stamp>/     (backup of previous code/unit, optional)
 """
 from __future__ import annotations
 
@@ -18,19 +18,25 @@ import argparse
 import datetime
 import json
 import os
+import pathlib
 import shutil
 import subprocess
 import sys
 import time
 import urllib.request
 
-APP_DIR = "/opt/opendocs/app"
-DATA_ROOT = "/var/lib/opendocs"
-STORAGE_ROOT = "<storage-root>"
-UNIT_PATH = "/etc/systemd/system/opendocs.service"
-BACKUP_ROOT = "/var/backups/opendocs"
-HOST = "<server-host>"
-PORT = 18110
+APP_DIR = os.environ.get("OPENDOCS_APP_DIR", "/opt/opendocs/app")
+DATA_ROOT = os.environ.get("OPENDOCS_DATA_ROOT", "/var/lib/opendocs")
+STORAGE_ROOT = os.environ.get("OPENDOCS_STORAGE_ROOT", "/srv/opendocs/storage")
+UNIT_PATH = os.environ.get("OPENDOCS_UNIT_PATH", "/etc/systemd/system/opendocs.service")
+BACKUP_ROOT = os.environ.get("OPENDOCS_BACKUP_ROOT", "/var/backups/opendocs")
+HOST = os.environ.get("OPENDOCS_HOST", "127.0.0.1")
+PORT = int(os.environ.get("OPENDOCS_PORT", "18110"))
+MOUNT_ROOT = os.environ.get("OPENDOCS_MOUNT_ROOT", "").strip()
+EXPECT_FSTYPE = os.environ.get("OPENDOCS_EXPECT_FSTYPE", "").strip()
+EXPECT_SOURCE = os.environ.get("OPENDOCS_EXPECT_SOURCE", "").strip()
+REQUIRE_MOUNT = os.environ.get("OPENDOCS_REQUIRE_MOUNT", "0").strip().lower() in ("1", "true", "yes")
+TRUST_FORWARDED_PROTO = os.environ.get("OPENDOCS_TRUST_FORWARDED_PROTO", "0").strip().lower() in ("1", "true", "yes")
 
 SOURCE_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 COPY_ITEMS = ["opendocs", "client"]
@@ -81,15 +87,59 @@ def health_check(host: str = HOST, port: int = PORT, timeout: float = 5.0) -> tu
         return 0, {"error": str(exc)}
 
 
+def _mount_ok() -> tuple[bool, dict | None]:
+    if not MOUNT_ROOT:
+        return True, None
+    mount = find_mount(MOUNT_ROOT) or {}
+    ok = True
+    if REQUIRE_MOUNT and not mount:
+        ok = False
+    if EXPECT_FSTYPE and mount.get("fstype") != EXPECT_FSTYPE:
+        ok = False
+    if EXPECT_SOURCE and mount.get("source") != EXPECT_SOURCE:
+        ok = False
+    return ok, mount
+
+
+def _exec_args() -> list[str]:
+    args = [f"--data-root {DATA_ROOT}", f"--storage-root {STORAGE_ROOT}",
+            f"--host {HOST}", f"--port {PORT}"]
+    if MOUNT_ROOT:
+        args.append("--require-mount")
+        if EXPECT_FSTYPE:
+            args.append(f"--expect-fstype {EXPECT_FSTYPE}")
+        if EXPECT_SOURCE:
+            args.append(f"--expect-source {EXPECT_SOURCE}")
+    if TRUST_FORWARDED_PROTO:
+        args.append("--trust-forwarded-proto")
+    return args
+
+
+def render_unit(template_path: str) -> str:
+    text = pathlib.Path(template_path).read_text(encoding="utf-8")
+    exec_args = " \\\n  ".join(_exec_args())
+    for key, value in {
+        "{{APP_DIR}}": APP_DIR,
+        "{{DATA_ROOT}}": DATA_ROOT,
+        "{{STORAGE_ROOT}}": STORAGE_ROOT,
+        "{{HOST}}": HOST,
+        "{{PORT}}": str(PORT),
+        "{{EXEC_ARGS}}": exec_args,
+        "{{READWRITE_PATHS}}": f"{DATA_ROOT} {STORAGE_ROOT}".strip(),
+    }.items():
+        text = text.replace(key, value)
+    return text
+
+
 def check() -> int:
     ok = True
-    mount = find_mount("<storage-mount>") or {}
-    log(f"mount <storage-mount> -> {mount or 'none'}")
-    if mount.get("fstype") != "fuse.hf3fs" or mount.get("source") != "hf3fs.research3fs":
-        ok = False
-        log("MOUNT_CHECK FAIL (expect fstype=fuse.hf3fs source=hf3fs.research3fs)")
-    else:
-        log("MOUNT_CHECK PASS")
+    mount_ok, mount = _mount_ok()
+    if MOUNT_ROOT:
+        log(f"mount {MOUNT_ROOT} -> {mount or 'none'}")
+        if not mount_ok:
+            log(f"MOUNT_CHECK FAIL (require={REQUIRE_MOUNT} expect_fstype={EXPECT_FSTYPE or '-'} expect_source={EXPECT_SOURCE or '-'})")
+        else:
+            log("MOUNT_CHECK PASS")
     for path in (APP_DIR, DATA_ROOT, STORAGE_ROOT):
         log(f"path {path}: exists={os.path.isdir(path)}")
     log(f"unit {UNIT_PATH}: exists={os.path.isfile(UNIT_PATH)}")
@@ -126,9 +176,9 @@ def apply() -> int:
     if os.geteuid() != 0:
         log("FAIL must run as root")
         return 1
-    mount = find_mount("<storage-mount>") or {}
-    if mount.get("fstype") != "fuse.hf3fs" or mount.get("source") != "hf3fs.research3fs":
-        log(f"FAIL 3FS mount invalid: {mount}")
+    mount_ok, mount = _mount_ok()
+    if not mount_ok:
+        log(f"FAIL mount invalid: {mount}")
         return 1
     stamp = datetime.datetime.now().strftime("%Y%m%dT%H%M%S")
     backup_dir = os.path.join(BACKUP_ROOT, stamp)
@@ -152,7 +202,8 @@ def apply() -> int:
     if not os.path.isfile(unit_src):
         log(f"FAIL missing unit template {unit_src}")
         return 1
-    shutil.copy2(unit_src, UNIT_PATH)
+    os.makedirs(os.path.dirname(UNIT_PATH), exist_ok=True)
+    pathlib.Path(UNIT_PATH).write_text(render_unit(unit_src), encoding="utf-8")
     os.chmod(UNIT_PATH, 0o644)
     for cmd in (["systemctl", "daemon-reload"], ["systemctl", "enable", "opendocs.service"],
                 ["systemctl", "restart", "opendocs.service"]):

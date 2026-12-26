@@ -52,10 +52,13 @@ def jreq(base, method, path, *, obj=None, token=None, headers=None):
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser()
-    p.add_argument("--base", default="http://<server-host>:18110")
+    data_root = os.environ.get("OPENDOCS_DATA_ROOT", "/var/lib/opendocs")
+    p.add_argument("--base", default=os.environ.get("OPENDOCS_BASE_URL", "http://127.0.0.1:18110"))
     p.add_argument("--username", default="admin")
-    p.add_argument("--password-file", default="<state-dir>/admin-password")
-    p.add_argument("--storage-root", default="<storage-root>")
+    p.add_argument("--password-file",
+                   default=os.environ.get("OPENDOCS_PASSWORD_FILE", os.path.join(data_root, "admin-password")))
+    p.add_argument("--storage-root",
+                   default=os.environ.get("OPENDOCS_STORAGE_ROOT", "/srv/opendocs/storage"))
     args = p.parse_args(argv)
     with open(args.password_file, "r", encoding="utf-8") as f:
         password = f.read().strip()

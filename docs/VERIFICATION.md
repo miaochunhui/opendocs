@@ -37,7 +37,7 @@ node platforms/android/scripts/check-config.mjs
 - 客户端：chunker 确定性、忽略规则、0600 状态、401 refresh 重试、双向同步、本地/远端删除（带 base_version）、重命名识别走 `/files/move`、watch 断网容错重试、冲突保留双方内容、watch/--once、add、export。
 - 笔记/图谱索引：frontmatter title/aliases/tags、wikilink（别名/标题/块/嵌入/自链接）、普通本地 Markdown 链接（含 heading 片段）、相对路径/根路径/同名/别名解析、附件与图片、代码块与行内代码忽略、未解析链接、backlinks、graph 节点/边/degree、缓存失效（新建/移动/删除后）、多用户隔离、中文/空格文件名。
 
-## 2. <server-host>（<server-host>，Python 3.10.12，LibreOffice 7.3.7.2）
+## 2. <server-host>（Python 3.10.12，LibreOffice 7.3.7.2）
 
 ```bash
 rsync ... ./ <server-host>:/tmp/opendocs-verify/
@@ -67,21 +67,21 @@ ssh <server-host> 'cd /tmp/opendocs-verify && python3 -m unittest discover -s cl
 
 ## 4. Windows 6005 实测（优先平台）
 
-主机 `<windows-host>`（`<windows-host>:3389`，内网优先；回退 `<rdp-relay>:6005`），Windows Server 2022 Datacenter。
+主机 `<windows-host>`（`<windows-host>:3389`，内网优先；备用 `<rdp-relay>:6005`），Windows Server 2022 Datacenter。
 
 - 本地测试用户：Enabled；组 `Remote Desktop Users` + `Users`；使用测试口令（凭据只记路径 `<windows-credential-file>`，0600，不写值）；profile `C:\Users\<windows-user>` 已创建。
-- RDP 登录：**PASS**（`whoami=<windows-host>\opendocs`，session `11` active，2026-12-25）。
-- 客户端产物：`<local-tmp>/opendocs-win-dist/OpenDocs-0.1.0-win.zip`，164,464,878 B，sha256 `a1324bcdf1cde3482514b22c14cd44f19916510dfe963da79f0e73f58daa5d6f`；Electron x64，含内置 CPython 3.12.10 embed 运行时（Windows 用户无系统 Python 也可本地同步）。
-- 实测流程（RDP 桌面，Xvfb + xfreerdp + xdotool；截图证据 `<evidence-dir>`）：
-  1. 启动 `OpenDocs.exe --server http://<server-host>:18110`，以测试账号/测试口令登录 → 显示存储正常、已登录 opendocs。
+- RDP 登录：**PASS**（`whoami=<windows-host>\<windows-user>`，session `11` active，2026-12-25）。
+- 客户端产物：`<local-artifact-path>/OpenDocs-0.1.0-win.zip`，164,464,878 B，sha256 `a1324bcdf1cde3482514b22c14cd44f19916510dfe963da79f0e73f58daa5d6f`；Electron x64，含内置 CPython 3.12.10 embed 运行时（Windows 用户无系统 Python 也可本地同步）。
+- 实测流程（RDP 桌面，Xvfb + xfreerdp + xdotool；截图证据 `<evidence-dir>/windows-test-legacy/`）：
+  1. 启动 `OpenDocs.exe --server http://<server-host>:18110`，以测试账号/测试口令登录 → 显示存储正常、已登录测试账号。
   2. 点击「新建 Word」创建 `win-test.docx` → 打开 Office 2019 Word 模块新窗口 → 输入 `OpenDocs Windows 6005 test` → 自动保存（Cookie + CSRF）→ 服务端生成新版本（2 个版本，4,778→4,799 B）。
   3. 重启应用后保持登录状态；`Documents\OpenDocs\win-local.txt` 通过 `Ctrl+S` 触发同步（界面登录态自动 provision 0600 同步状态 + 内置 Python 执行 `client/opendocs_sync.py`）→ 上传到 3FS 云端个人文件夹（33 B）。
   4. 通过 API 在云端创建 `from-cloud.txt`（22 B），再次 `Ctrl+S` → 拉取到 `C:\Users\<windows-user>\Documents\OpenDocs\from-cloud.txt`，内容一致。
 - 判定行：
 
 ```
-WIN6005_OPENDOCS_RDP verdict=PASS user=<windows-host>\opendocs groups="Remote Desktop Users,Users" session=11 entry=<windows-host>:3389 ts=2026-12-25T13:51:07+08:00
-OPENDOCS_WIN_6005 verdict=PASS user=<windows-user> app=0.1.0 server=http://<server-host>:18110 login=PASS docx_edit=PASS versions=2 sync_upload=PASS sync_download=PASS evidence=<evidence-dir>
+WIN6005_OPENDOCS_RDP verdict=PASS user=<windows-host>\<windows-user> groups="Remote Desktop Users,Users" session=11 entry=<windows-host>:3389 ts=2026-12-25T13:51:07+08:00
+OPENDOCS_WIN_6005 verdict=PASS user=<windows-user> app=0.1.0 server=http://<server-host>:18110 login=PASS docx_edit=PASS versions=2 sync_upload=PASS sync_download=PASS evidence=<evidence-dir>/windows-test-legacy/
 ```
 
 - 文档站 remote-login 页同步更新：`v8/remote-login.html` v28→v29（发布后重钉 v8 expect_current；`verify_v8` / `V8_LINKCHECK` PASS）。
@@ -89,8 +89,8 @@ OPENDOCS_WIN_6005 verdict=PASS user=<windows-user> app=0.1.0 server=http://<serv
 ## 4A. 公网域名接入（2026-12-25）
 
 - 域名：`https://opendocs.ai4everyone.top/`，DNS A `<public-edge-ip>`（TTL 600，DNSPod）。
-- 证书：Let's Encrypt（acme.sh dns_tencent DNS-01，ec-256），`CN=opendocs.ai4everyone.top`，SAN `DNS:opendocs.ai4everyone.top`，notAfter `Mar 25 07:27:03 2027 GMT`；文件 `<edge-tls-dir>/opendocs.crt|key`（<edge-host>），部署钩子 `<edge-deploy-hook>` 续期后重启 `<edge-service>`。
-- 边缘：现役公网边缘 `<edge-host>`（`<edge-host>`，`<edge-service>`，Caddy `:18445`）；受管块 `# BEGIN opendocs-edge-controller v1`（`tls .../opendocs.crt|key`，`reverse_proxy http://<server-host>:18110`，`header_up X-Forwarded-Proto https`）；写前 validate，备份 `<caddy-backup>`，重启后探测本域 `api/v1/health` 200 且 `file.ai4everyone.top/healthz` canary 200。
+- 证书：Let's Encrypt（acme.sh dns_tencent DNS-01，ec-256），`CN=opendocs.ai4everyone.top`，SAN `DNS:opendocs.ai4everyone.top`，notAfter `Mar 25 07:27:03 2027 GMT`；文件 `<edge-tls-dir>/opendocs.crt|key`，部署钩子 `<edge-deploy-hook>` 续期后重启 `<edge-service>`。
+- 边缘：公网边缘 `<edge-host>`（`<edge-service>`，Caddy `:18445`）；受管块 `# BEGIN opendocs-edge-controller v1`（`tls .../opendocs.crt|key`，`reverse_proxy http://<server-host>:18110`，`header_up X-Forwarded-Proto https`）；写前 validate，备份 `<caddy-backup>`，重启后探测本域 `api/v1/health` 200 且 canary 健康检查 200。
 - 判定行：
 
 ```
@@ -103,9 +103,9 @@ OPENDOCS_STATUS verdict=PASS domain=opendocs.ai4everyone.top dns={"ok": true, "i
 - 公网实测：`https://opendocs.ai4everyone.top/`、`/notes.js`、`/app.js`、`/api/v1/health` 均 200；经 HTTPS 登录（web client）返回 3 个 Secure Cookie，带 Cookie 访问 `/api/v1/files` 与 `/api/v1/notes/index` 均 200；内网 HTTP `http://<server-host>:18110/` 登录同样成功但 Cookie 不带 Secure（兼容内网直连）。
 - 发布工具：`deploy/publish_domain.py`（`--status` / `--dns` / `--cert` / `--edge` / `--revert --i-approve`）。
 
-## 4B. Windows 6005 Windows 测试用户落地：NSIS 安装 + 公网默认入口（2026-12-25）
+## 4B. Windows 6005 测试用户落地：NSIS 安装 + 公网默认入口（2026-12-25）
 
-主机 `<windows-host>`（`<windows-host>:3389`，Windows Server 2022 Datacenter 10.0.20348.6019），RDP 用户 `<windows-host>\ime`（session `9` active；凭据只记路径 `<windows-credential-file>`，0600，值不落日志/页面）。
+主机 `<windows-host>`（`<windows-host>:3389`，Windows Server 2022 Datacenter 10.0.20348.6019），RDP 用户 `<windows-host>\<windows-user>`（session `9` active；凭据只记路径 `<windows-credential-file>`，0600，值不落日志/页面）。
 
 - **Windows 产物（最新源码 HEAD `daf6307` + 桌面默认公网入口改动）**：
   - NSIS 安装包：`OpenDocs Setup 0.1.0.exe`，130,919,025 B，sha256 `05e5fefce544b513abfd99515886d9b9f5f94fc08c51ff9f204b183e4028ff18`
@@ -126,16 +126,16 @@ OPENDOCS_STATUS verdict=PASS domain=opendocs.ai4everyone.top dns={"ok": true, "i
 - 判定行：
 
 ```
-WIN6005_OPENDOCS_TEST_RDP verdict=PASS user=<windows-host>\ime session=9 entry=<windows-host>:3389 ts=2026-12-25T22:50:00+08:00
-OPENDOCS_WIN6005_TEST verdict=PASS user=<windows-user> app=0.1.0 installer=NSIS installer_sha256=05e5fefce544b513abfd99515886d9b9f5f94fc08c51ff9f204b183e4028ff18 default_server=https://opendocs.ai4everyone.top login=admin vault=1201 notes_graph=PASS docx_edit=PASS versions=2 sync_upload=PASS sync_download=PASS local_files=1212 cloud_clean=PASS evidence=<evidence-dir>
+WIN6005_OPENDOCS_TEST_RDP verdict=PASS user=<windows-host>\<windows-user> session=9 entry=<windows-host>:3389 ts=2026-12-25T22:50:00+08:00
+OPENDOCS_WIN6005_TEST verdict=PASS user=<windows-user> app=0.1.0 installer=NSIS installer_sha256=05e5fefce544b513abfd99515886d9b9f5f94fc08c51ff9f204b183e4028ff18 default_server=https://opendocs.ai4everyone.top login=admin vault=1201 notes_graph=PASS docx_edit=PASS versions=2 sync_upload=PASS sync_download=PASS local_files=1212 cloud_clean=PASS evidence=<evidence-dir>/windows-test/
 ```
 
-- 证据目录 `<evidence-dir>`：`summary.json`、`artifacts/`（NSIS exe + zip）、`SHA256SUMS.txt`、`screenshots/`（01 登录桌面、03 桌面 OpenDocs 快捷方式、04 公网登录页、05 mch 登录成功、06 笔记列表、07 关系图谱、09 Word 编辑保存、11 同步后主界面）与 `logs/`（whoami、安装/卸载注册表、certutil 哈希、同步摘要、本地拉取校验、本地文件统计，均不含口令/token）。
+- 证据目录 `<evidence-dir>/windows-test/`：`summary.json`、`artifacts/`（NSIS exe + zip）、`SHA256SUMS.txt`、`screenshots/`（01 登录桌面、03 桌面 OpenDocs 快捷方式、04 公网登录页、05 管理员登录成功、06 笔记列表、07 关系图谱、09 Word 编辑保存、11 同步后主界面）与 `logs/`（whoami、安装/卸载注册表、certutil 哈希、同步摘要、本地拉取校验、本地文件统计，均不含口令/token）。
 
 ## 5. 笔记 / Wikilink / 关系图谱验证（2026-12-25）
 
 - 服务端 API：`opendocs/tests/test_notes.py` 15 项 + `test_api_e2e.py::test_15` 全过（本机与 <server-host> 均通过）：`/api/v1/notes/index` 鉴权、frontmatter、wikilink 别名/标题/嵌入/附件、普通 Markdown 本地链接、未解析、代码块忽略、backlinks、graph nodes/edges/degree、move 后缓存失效、多用户隔离。
-- 真实 Chrome headless + CDP（`<local-tmp>/notes_ui_check.mjs`，种子笔记 Alpha/Beta/Gamma + pic.png，截图与结果 `<evidence-dir>`）：
+- 真实 Chrome headless + CDP（`<local-tmp>/notes_ui_check.mjs`，种子笔记 Alpha/Beta/Gamma + pic.png，截图与结果 `<evidence-dir>/notes-graph/`）：
 
 ```
 OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
@@ -154,7 +154,7 @@ OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
 - 2 个文件名 UTF-8 超 255 字节（3FS/Linux 单段上限），以可读前缀 + 哈希短名导入，并通过 frontmatter `title` + `aliases` 保留原长标题，原 `[[长标题]]` 链接继续解析（各自 backlinks=1）：
   - `我有很多个服务需要同时跑，希望不会相互影响，目前我已-a7fd657a.md`
   - `我的大部分应用都是不需要GPU的，我目前是在IDC租了一个机-f2499f63.md`
-  映射与所有导入路径见 `<evidence-dir>` / `imported-paths.txt`。
+  映射与所有导入路径见 `<evidence-dir>/vault-import/summary.json` / `imported-paths.txt`。
 - 图谱索引：`notes=1201`、`attachments=11`、`edges=1124`、`backlinks=1120`、`unresolved=320`（被引用附件 4 个进入 graph.nodes）；冷构建约 2s，命中缓存 0.03–0.12s。
 - 关系图谱 UI 升级（`opendocs/web/notes.js` + `index.html`）：
   - 顶部视图按钮与画布 aria 改为「关系图谱」。
@@ -164,12 +164,12 @@ OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0
 - 真实 Chrome headless + CDP 对公网 `https://opendocs.ai4everyone.top/`（管理员账号，读取 `<credential-file>`）验证：
 
 ```
-VAULT_GRAPH_UI verdict=PASS checks=11 failed=0 graph_ms=101 out=<evidence-dir>
+VAULT_GRAPH_UI verdict=PASS checks=11 failed=0 graph_ms=101 out=<evidence-dir>/vault-import/
 ```
 
   覆盖：笔记列表 1201 项加载、图谱统计 `笔记 1201 · 边 1124 · 未解析 320`、画布尺寸、默认控件状态（附件关/未解析开/孤立开/箭头关/按钮=关系图谱）、未解析开关（显示节点 1481→1201）、附件开关、箭头开关、搜索 `00_人的需求`（显示 1 节点）、悬浮 tooltip 并点击跳转 `00_人的需求`（连接 190）成功、无 JS 异常/console error；暖启动笔记列表加载约 1.2s（冷启动首次含服务端索引构建约 8s）。
 - 既有种子库 UI 回归仍 PASS：`OPENDOCS_NOTES_UI verdict=PASS checks=17 failed=0`。
-- 证据：`<evidence-dir>`（`summary.json`、`vault-01-notes-list.png`、`vault-02-graph.png`、`vault-03-graph-search.png`、`result.json`、`vault_graph_check.mjs`）。
+- 证据：`<evidence-dir>/vault-import/`（`summary.json`、`vault-01-notes-list.png`、`vault-02-graph.png`、`vault-03-graph-search.png`、`result.json`、`vault_graph_check.mjs`）。
 
 ### 5A.1 左侧笔记列表多种排序（Obsidian 风格，2026-12-25）
 
@@ -178,7 +178,7 @@ VAULT_GRAPH_UI verdict=PASS checks=11 failed=0 graph_ms=101 out=<evidence-dir>
 - 真实 Chrome headless + CDP 对公网 `https://opendocs.ai4everyone.top/`（管理员账号，1201 笔记）验证：
 
 ```
-VAULT_SORT_UI verdict=PASS checks=19 failed=0 out=<evidence-dir>
+VAULT_SORT_UI verdict=PASS checks=19 failed=0 out=<evidence-dir>/vault-import/sort/
 ```
 
   覆盖：默认 `mtime_desc`（按钮 title/aria 与菜单 ✓）、菜单 6 项标签/2 条分隔线/展开状态、逐一选择 6 种排序后列表顺序与按同一口径计算的期望完全一致（含 1201 条）、选择写入 Cookie/刷新后保持、无 JS/console 错误；截图 `sort/notes-sort-menu.png`、结果 `sort/result.json`。

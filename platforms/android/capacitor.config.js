@@ -2,7 +2,7 @@
 
 // Capacitor 配置入口（优先级高于 capacitor.config.json）。
 // 默认与 capacitor.config.json 一致：使用打包进 APK 的本地 www/ 资产。
-// 设置 OPENDOCS_SERVER（例如 http://<server-host>:18100）时，Capacitor 从该远程 OpenDocs
+// 设置 OPENDOCS_SERVER（例如 http://192.0.2.30:18100）时，Capacitor 从该远程 OpenDocs
 // 服务端加载入口（server.url），LAN http 开发调试时同时开启 cleartext 与同源导航许可。
 const base = require('./capacitor.config.json');
 

@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""OpenDocs public domain publisher: DNS -> TLS cert -> dual-edge Caddy managed block.
+"""OpenDocs domain publisher: DNS -> TLS cert -> edge Caddy managed block.
 
-Domain: https://opendocs.ai4everyone.top/  ->  <server-host> <server-host>:18110
-Topology: public <public-edge-ip>:443 -> FRP docs443 -> edges Caddy :18445 (SNI) -> backend.
-Order is fixed: DNS -> cert on both edges -> Caddy file references cert.
-Credentials are read on edge .183 from <acme-account-conf> via infra SSH and
-kept in memory only (never printed / written / args). DNS/cert are retained on --revert.
+All hostnames/IPs/paths/SSH targets are environment-configurable (OPENDOCS_*),
+so no internal topology is embedded in the repository. Order is fixed:
+DNS -> cert on edges -> Caddy file references cert.
+Credentials are read on the edge host via SSH and kept in memory only
+(never printed / written / args). DNS/cert are retained on --revert.
 """
 from __future__ import annotations
 
@@ -24,27 +24,45 @@ import time
 import urllib.error
 import urllib.request
 
-DOMAIN = "opendocs.ai4everyone.top"
-SUBDOMAIN = "opendocs"
-ZONE = "ai4everyone.top"
-DNS_VALUE = "<public-edge-ip>"
+DOMAIN = os.environ.get("OPENDOCS_DOMAIN", "opendocs.ai4everyone.top")
+SUBDOMAIN = os.environ.get("OPENDOCS_SUBDOMAIN", DOMAIN.split(".")[0])
+ZONE = os.environ.get("OPENDOCS_DNS_ZONE", ".".join(DOMAIN.split(".")[1:]))
+DNS_VALUE = os.environ.get("OPENDOCS_DNS_VALUE", "").strip()
 TTL = 600
-BACKEND = "<server-host>:18110"
-# Current production edge is <edge-host> (<edge-host>): frpc-edge-207 -> Caddy :18445 -> upstream.
-# (The older <host-node>/.183 + <host-node>/.184 pair was decommissioned for web ingress in Dec 2026.)
-EDGES = [("<edge-host>", "<edge-host>")]
-EDGE_IP = "<edge-host>"
-SECONDARY_EDGE_IP = "<edge-host>"
-EDGE_PORT = 18445
-CADDYFILE = "<caddy-config>"
-CADDY_BIN = "/usr/local/bin/caddy-edge-207"
-CADDY_ENV = "<edge-caddy-env>"
-TLS_DIR = "<edge-tls-dir>"
-CERT_FILE = TLS_DIR + "/opendocs.crt"
-KEY_FILE = TLS_DIR + "/opendocs.key"
-DEPLOY_SCRIPT = "<edge-deploy-hook>"
-ACME = "<acme-dir>/acme.sh"
-KEY = "<ssh-key>"
+BACKEND = os.environ.get("OPENDOCS_BACKEND", "127.0.0.1:18110")
+
+
+def _parse_edges() -> list[tuple[str, str]]:
+    raw = os.environ.get("OPENDOCS_EDGES", "edge1=127.0.0.1").strip()
+    out = []
+    for part in raw.split(","):
+        if "=" in part:
+            name, ip = part.split("=", 1)
+            if name.strip() and ip.strip():
+                out.append((name.strip(), ip.strip()))
+    return out or [("edge1", "127.0.0.1")]
+
+
+EDGES = _parse_edges()
+EDGE_IP = EDGES[0][1]
+EDGE_NAME = EDGES[0][0]
+SECONDARY_EDGE_IP = EDGES[1][1] if len(EDGES) > 1 else EDGE_IP
+EDGE_PORT = int(os.environ.get("OPENDOCS_EDGE_PORT", "18445"))
+EDGE_SERVICE = os.environ.get("OPENDOCS_EDGE_SERVICE", "caddy")
+EDGE_SSH_USER = os.environ.get("OPENDOCS_EDGE_SSH_USER", "root")
+CADDY_BACKUP_DIR = os.environ.get("OPENDOCS_CADDY_BACKUP_DIR", "")
+EDGE_SUDO_USER = os.environ.get("OPENDOCS_EDGE_SUDO_USER", "").strip()
+CADDYFILE = os.environ.get("OPENDOCS_CADDYFILE", "/etc/caddy/Caddyfile")
+CADDY_BIN = os.environ.get("OPENDOCS_CADDY_BIN", "/usr/bin/caddy")
+CADDY_ENV = os.environ.get("OPENDOCS_CADDY_ENV", "/etc/opendocs/caddy.env")
+TLS_DIR = os.environ.get("OPENDOCS_TLS_DIR", "/etc/opendocs/tls")
+CERT_FILE = TLS_DIR + "/" + DOMAIN + ".crt"
+KEY_FILE = TLS_DIR + "/" + DOMAIN + ".key"
+DEPLOY_SCRIPT = os.environ.get("OPENDOCS_DEPLOY_SCRIPT", "/usr/local/sbin/deploy-opendocs-cert.sh")
+ACME = os.environ.get("OPENDOCS_ACME", "/usr/local/bin/acme.sh")
+ACME_ACCOUNT_CONF = os.environ.get("OPENDOCS_ACME_ACCOUNT_CONF", "/etc/acme/account.conf")
+KEY = os.environ.get("OPENDOCS_SSH_KEY", os.path.expanduser("~/.ssh/id_ed25519"))
+CANARY_DOMAIN = os.environ.get("OPENDOCS_CANARY_DOMAIN", "").strip()
 BACKUP_PREFIX = "Caddyfile.bak-opendocs-"
 MARKER = "opendocs-edge-controller"
 BEGIN = "# BEGIN %s v1" % MARKER
@@ -86,9 +104,9 @@ def _sudo_prefix() -> list[str]:
         me = getpass.getuser()
     except Exception:
         pass
-    if me == "infra" or os.geteuid() == 0:
+    if os.geteuid() == 0 or (me and me == EDGE_SUDO_USER):
         return []
-    return ["sudo", "-n", "-u", "infra"]
+    return ["sudo", "-n", "-u", EDGE_SUDO_USER] if EDGE_SUDO_USER else []
 
 
 def sh(cmd: list[str], *, timeout: int = 120, stdin: bytes | None = None):
@@ -104,7 +122,7 @@ def sh(cmd: list[str], *, timeout: int = 120, stdin: bytes | None = None):
 def ssh_cmd(ip: str, remote: str) -> list[str]:
     return _sudo_prefix() + [
         "ssh", "-T", "-i", KEY, "-o", "StrictHostKeyChecking=no",
-        "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", "infra@" + ip, remote,
+        "-o", "BatchMode=yes", "-o", "ConnectTimeout=8", EDGE_SSH_USER + "@" + ip, remote,
     ]
 
 
@@ -124,7 +142,7 @@ def _short(text: str, n: int = 300) -> str:
 
 
 def _load_dns_keys() -> tuple[str, str]:
-    rc, out, err = rsh(EDGE_IP, "grep -E '^SAVED_Tencent_Secret(Id|Key)=' <acme-account-conf>", timeout=30)
+    rc, out, err = rsh(EDGE_IP, "grep -E '^SAVED_Tencent_Secret(Id|Key)=' " + shlex.quote(ACME_ACCOUNT_CONF), timeout=30)
     if rc != 0:
         raise RuntimeError("dns_creds_unreadable")
     sid = skey = ""
@@ -226,11 +244,11 @@ def dns_status() -> dict:
 
 # --------------------------------------------------------------------- cert
 
-DEPLOY_HOOK = r"""#!/bin/bash
+DEPLOY_HOOK = f"""#!/bin/bash
 set -euo pipefail
-R=<edge-tls-dir>
-chmod 644 "$R/opendocs.crt"; chmod 600 "$R/opendocs.key"
-systemctl restart <edge-service>
+R={TLS_DIR}
+chmod 644 "$R/{DOMAIN}.crt"; chmod 600 "$R/{DOMAIN}.key"
+systemctl restart {EDGE_SERVICE}
 echo DEPLOY_OPENDOCS_CERT_OK
 """
 
@@ -240,13 +258,14 @@ export DOH_USE=4
 D=__DOMAIN__
 R=__TLS__
 ACME=__ACME__
-if [ -s <acme-dir>/${D}_ecc/${D}.cer ]; then
+ACME_DIR=__ACME_DIR__
+if [ -s "$ACME_DIR/${D}_ecc/${D}.cer" ]; then
   echo CERT_ISSUE_SKIP
 else
   "$ACME" --issue -d "$D" --dns dns_tencent --keylength ec-256 \
       --server letsencrypt --dnssleep 90 2>&1 | tail -8
 fi
-TMP=$(mktemp <edge-root-path>)
+TMP=$(mktemp /tmp/deploy-opendocs-cert.sh.tmp.XXXXXX)
 trap 'rm -f "$TMP"' EXIT
 cat > "$TMP" <<'EOS'
 __DEPLOY_HOOK__EOS
@@ -268,6 +287,7 @@ for _ph, _val in (
     ("__DOMAIN__", shlex.quote(DOMAIN)),
     ("__TLS__", shlex.quote(TLS_DIR)),
     ("__ACME__", shlex.quote(ACME)),
+    ("__ACME_DIR__", shlex.quote(os.path.dirname(ACME))),
     ("__DEPLOY_HOOK__", DEPLOY_HOOK),
     ("__SECONDARY__", SECONDARY_EDGE_IP),
     ("__DEPLOY__", shlex.quote(DEPLOY_SCRIPT)),
@@ -286,9 +306,9 @@ if [ -s "$CRT" ]; then
   openssl x509 -in "$CRT" -noout -subject -enddate -ext subjectAltName 2>/dev/null || true
   openssl x509 -in "$CRT" -noout -checkend 0 >/dev/null 2>&1 && echo CERT_VALID=1 || echo CERT_VALID=0
 fi
-systemctl is-active <edge-service> | sed 's/^/EDGE_ACTIVE=/'
+systemctl is-active __EDGE_SERVICE__ | sed 's/^/EDGE_ACTIVE=/'
 """
-    script = script.replace("__CRT__", shlex.quote(CERT_FILE)).replace("__KEY__", shlex.quote(KEY_FILE))
+    script = script.replace("__CRT__", shlex.quote(CERT_FILE)).replace("__KEY__", shlex.quote(KEY_FILE)).replace("__EDGE_SERVICE__", shlex.quote(EDGE_SERVICE))
     try:
         rc, out, err = rsh(ip, script, timeout=40)
     except Exception as exc:  # noqa: BLE001
@@ -426,7 +446,7 @@ def validate_edge(ip: str, text: str):
 
 def restart_edge(ip: str):
     try:
-        rc, out, err = rsh(ip, "set -e; systemctl restart <edge-service>; sleep 2; systemctl is-active <edge-service>")
+        rc, out, err = rsh(ip, "set -e; systemctl restart " + shlex.quote(EDGE_SERVICE) + "; sleep 2; systemctl is-active " + shlex.quote(EDGE_SERVICE))
     except Exception as exc:  # noqa: BLE001
         return False, _short("restart-exception: %r" % exc, 200)
     active = any(ln.strip() == "active" for ln in out.splitlines())
@@ -450,7 +470,9 @@ def _probe_url(ip: str, domain: str, port: int, path: str) -> dict:
 
 
 def probe_canary(ip: str) -> dict:
-    p = _probe_url(ip, "file.ai4everyone.top", EDGE_PORT, "/healthz")
+    if not CANARY_DOMAIN:
+        return {"ok": True, "code": 0, "detail": "skipped"}
+    p = _probe_url(ip, CANARY_DOMAIN, EDGE_PORT, "/healthz")
     return {"ok": p["code"] == 200, "code": p["code"], "detail": p["detail"]}
 
 
@@ -527,7 +549,7 @@ def edge_apply() -> int:
     stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S%z")
     records = []
     for name, ip in EDGES:
-        bak = "<caddy-dir>/%s%s" % (BACKUP_PREFIX, stamp)
+        bak = (CADDY_BACKUP_DIR.rstrip("/") + "/" if CADDY_BACKUP_DIR else os.path.dirname(CADDYFILE).rstrip("/") + "/") + BACKUP_PREFIX + stamp
         try:
             cfg = read_remote(ip, CADDYFILE)
             new_cfg, changed = insert_block(cfg)
@@ -585,7 +607,7 @@ def edge_revert() -> int:
     stamp = dt.datetime.now().strftime("%Y%m%dT%H%M%S%z")
     ok_all = True
     for name, ip in EDGES:
-        bak = "<caddy-dir>/%s%s" % (BACKUP_PREFIX, stamp)
+        bak = (CADDY_BACKUP_DIR.rstrip("/") + "/" if CADDY_BACKUP_DIR else os.path.dirname(CADDYFILE).rstrip("/") + "/") + BACKUP_PREFIX + stamp
         try:
             cfg = read_remote(ip, CADDYFILE)
             new_cfg, changed = remove_block(cfg)

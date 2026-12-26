@@ -297,7 +297,7 @@ class OpenDocsHandler(BaseHTTPRequestHandler):
     def _cookie_secure(self) -> bool:
         """Secure cookies on HTTPS either directly or via a trusted reverse proxy.
 
-        LAN HTTP access (<server-host>:18110) keeps working (no Secure flag), while
+        LAN HTTP access (192.0.2.30:18110) keeps working (no Secure flag), while
         requests through Caddy/HTTPS (X-Forwarded-Proto: https) get Secure cookies.
         """
         cfg = self.ctx.cfg

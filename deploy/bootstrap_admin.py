@@ -19,8 +19,10 @@ if SOURCE_ROOT not in sys.path:
 from opendocs.auth import AuthService  # noqa: E402
 from opendocs.common import atomic_write  # noqa: E402
 
-DEFAULT_DB = "<state-dir>/opendocs.sqlite3"
-DEFAULT_PASSWORD_FILE = "<state-dir>/admin-password"
+DEFAULT_DATA_ROOT = os.environ.get("OPENDOCS_DATA_ROOT", "/var/lib/opendocs")
+DEFAULT_DB = os.environ.get("OPENDOCS_DB", os.path.join(DEFAULT_DATA_ROOT, "opendocs.sqlite3"))
+DEFAULT_PASSWORD_FILE = os.environ.get(
+    "OPENDOCS_PASSWORD_FILE", os.path.join(DEFAULT_DATA_ROOT, "admin-password"))
 DEFAULT_USERNAME = "admin"
 
 

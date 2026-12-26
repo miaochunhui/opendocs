@@ -35,12 +35,12 @@ assert.equal(localCfg.appName, "OpenDocs");
 assert.equal(localCfg.server.url, undefined);
 assert.equal(localCfg.server.androidScheme, "https");
 
-process.env.OPENDOCS_SERVER = "http://<server-host>:18100";
+process.env.OPENDOCS_SERVER = "http://192.0.2.30:18100";
 delete require.cache[require.resolve(resolve(projectDir, "capacitor.config.js"))];
 let remoteCfg = require(resolve(projectDir, "capacitor.config.js"));
-assert.equal(remoteCfg.server.url, "http://<server-host>:18100/");
+assert.equal(remoteCfg.server.url, "http://192.0.2.30:18100/");
 assert.equal(remoteCfg.server.cleartext, true);
-assert.deepEqual(remoteCfg.server.allowNavigation, ["<server-host>"]);
+assert.deepEqual(remoteCfg.server.allowNavigation, ["192.0.2.30"]);
 
 process.env.OPENDOCS_SERVER = "https://docs.example.com/";
 delete require.cache[require.resolve(resolve(projectDir, "capacitor.config.js"))];
